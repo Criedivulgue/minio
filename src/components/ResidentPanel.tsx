@@ -1,0 +1,533 @@
+"use client";
+
+import React, { useState } from "react";
+import {
+  CalendarDays,
+  CheckCircle2,
+  Copy,
+  FileText,
+  Home,
+  Receipt,
+  User,
+  Volume2,
+  AlertTriangle,
+  Clock,
+  ThumbsUp,
+  ThumbsDown,
+  QrCode,
+} from "lucide-react";
+import { InstagramShell, NavItem } from "@/components/InstagramShell";
+import { MinioState } from "@/lib/demo-store";
+import {
+  updateBudgetInDb,
+  updateEventInDb,
+  updatePaymentInDb,
+} from "@/lib/firestore-service";
+import { Condominium, PaymentRecord, UserProfile } from "@/types/minio";
+
+interface ResidentPanelProps {
+  user: UserProfile;
+  condo: Condominium;
+  state: MinioState;
+  onLogout: () => void;
+}
+
+export function ResidentPanel({
+  user,
+  condo,
+  state,
+  onLogout,
+}: ResidentPanelProps) {
+  const [activeTab, setActiveTab] = useState("home");
+  const [selectedPayment, setSelectedPayment] = useState<PaymentRecord | null>(
+    null
+  );
+  const [receiptCode, setReceiptCode] = useState("");
+  const [copiedPix, setCopiedPix] = useState(false);
+
+  const navItems: NavItem[] = [
+    { id: "home", label: "Home", icon: <Home className="w-5 h-5" /> },
+    { id: "conta", label: "Conta", icon: <User className="w-5 h-5" /> },
+    {
+      id: "eventos",
+      label: "Eventos",
+      icon: <CalendarDays className="w-5 h-5" />,
+    },
+    {
+      id: "despesas",
+      label: "Despesas",
+      icon: <Receipt className="w-5 h-5" />,
+    },
+    {
+      id: "estatuto",
+      label: "Estatuto",
+      icon: <FileText className="w-5 h-5" />,
+    },
+  ];
+
+  const myPayments = state.payments.filter(
+    (p) =>
+      p.condoId === condo.id &&
+      p.apartmentNumber === (user.apartmentNumber || "101")
+  );
+  const condoEvents = state.events.filter((e) => e.condoId === condo.id);
+  const condoDocs = state.documents.filter((d) => d.condoId === condo.id);
+  const expenses = condoDocs.filter((d) => d.category === "despesa_nota");
+  const officialDocs = condoDocs.filter((d) => d.category !== "despesa_nota");
+  const condoBudgets = state.budgets.filter((b) => b.condoId === condo.id);
+
+  function handleCopyPix() {
+    navigator.clipboard?.writeText(condo.pixKey);
+    setCopiedPix(true);
+    setTimeout(() => setCopiedPix(false), 2000);
+  }
+
+  async function handleRegisterPixPayment(e: React.FormEvent) {
+    e.preventDefault();
+    if (!selectedPayment) return;
+    const code =
+      receiptCode.trim() ||
+      `PIX-${Date.now().toString().slice(-6)}-APTO${user.apartmentNumber || "101"}`;
+
+    await updatePaymentInDb(selectedPayment.id, {
+      pixReceiptText: code,
+      pixPaidAt: new Date().toISOString().slice(0, 10),
+    });
+    setReceiptCode("");
+    setSelectedPayment(null);
+  }
+
+  async function handleToggleAttendance(
+    eventId: string,
+    attendees: string[]
+  ) {
+    const label = `Apt ${user.apartmentNumber || "101"} - ${user.name}`;
+    const exists = attendees.includes(label);
+    const updated = exists
+      ? attendees.filter((a) => a !== label)
+      : [...attendees, label];
+    await updateEventInDb(eventId, { attendees: updated });
+  }
+
+  async function handleVoteBudget(
+    budgetId: string,
+    votesFor: number,
+    votesAgainst: number,
+    vote: "for" | "against"
+  ) {
+    await updateBudgetInDb(budgetId, {
+      votesFor: vote === "for" ? votesFor + 1 : votesFor,
+      votesAgainst: vote === "against" ? votesAgainst + 1 : votesAgainst,
+    });
+  }
+
+  const typeLabel: Record<PaymentRecord["type"], string> = {
+    condominio: "Condomínio",
+    taxa_app: "Taxa de App",
+    taxa_extra: "Taxa Extra",
+  };
+
+  return (
+    <InstagramShell
+      user={user}
+      condo={condo}
+      navItems={navItems}
+      activeTab={activeTab}
+      onSelectTab={setActiveTab}
+      onLogout={onLogout}
+    >
+      {/* HOME / HISTÓRICO DE PAGAMENTOS */}
+      {activeTab === "home" && (
+        <div className="space-y-4">
+          <div className="chalk-card p-4 flex items-center justify-between">
+            <div>
+              <h2 className="text-lg font-extrabold text-[#f4f7f2]">
+                Histórico de Pagamentos
+              </h2>
+              <p className="text-xs text-[#c2d4c8]">
+                Apto {user.apartmentNumber || "101"} • Vencimento mensal dia{" "}
+                {condo.dueDay}
+              </p>
+            </div>
+            <div className="flex gap-2 text-[11px] font-bold">
+              <span className="px-2 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+                Pago
+              </span>
+              <span className="px-2 py-1 rounded-full bg-amber-400/20 text-amber-300 border border-amber-300/30">
+                A vencer
+              </span>
+              <span className="px-2 py-1 rounded-full bg-rose-500/20 text-rose-300 border border-rose-400/30">
+                Vencido
+              </span>
+            </div>
+          </div>
+
+          {myPayments.length === 0 && (
+            <div className="chalk-card p-6 text-center text-sm text-[#c2d4c8]">
+              Nenhum lançamento encontrado para o seu apartamento.
+            </div>
+          )}
+
+          <div className="space-y-3">
+            {myPayments.map((pay) => {
+              const statusStyle =
+                pay.status === "pago"
+                  ? {
+                      border: "border-l-4 border-l-emerald-400",
+                      badge: "bg-emerald-500/20 text-emerald-300",
+                      icon: <CheckCircle2 className="w-4 h-4 text-emerald-400" />,
+                      label: "Pago",
+                    }
+                  : pay.status === "a_vencer"
+                    ? {
+                        border: "border-l-4 border-l-amber-300",
+                        badge: "bg-amber-400/20 text-amber-200",
+                        icon: <Clock className="w-4 h-4 text-amber-300" />,
+                        label: "A vencer",
+                      }
+                    : {
+                        border: "border-l-4 border-l-rose-400",
+                        badge: "bg-rose-500/20 text-rose-300",
+                        icon: (
+                          <AlertTriangle className="w-4 h-4 text-rose-400" />
+                        ),
+                        label: "Vencido",
+                      };
+
+              return (
+                <div
+                  key={pay.id}
+                  className={`chalk-card p-4 ${statusStyle.border} space-y-2.5`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <span className="text-[11px] uppercase tracking-wider text-[#f4d35e] font-bold">
+                        {typeLabel[pay.type]}
+                      </span>
+                      <h3 className="text-base font-bold text-[#f4f7f2]">
+                        {pay.title}
+                      </h3>
+                      <p className="text-xs text-[#c2d4c8]">
+                        Vencimento: {pay.dueDate}
+                      </p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-lg font-extrabold text-[#f4f7f2]">
+                        R$ {pay.amount.toFixed(2)}
+                      </p>
+                      <span
+                        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold ${statusStyle.badge}`}
+                      >
+                        {statusStyle.icon}
+                        {statusStyle.label}
+                      </span>
+                    </div>
+                  </div>
+
+                  {pay.pixReceiptText && (
+                    <div className="text-xs bg-[#142d21] rounded-lg p-2.5 border border-white/10 text-[#c2d4c8]">
+                      <span className="font-bold text-[#f4d35e]">
+                        Recibo Pix:{" "}
+                      </span>
+                      {pay.pixReceiptText}{" "}
+                      {!pay.confirmedBySindico && "— Aguardando baixa do síndico"}
+                    </div>
+                  )}
+
+                  {pay.status !== "pago" && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedPayment(pay)}
+                      className="w-full flex items-center justify-center gap-2 rounded-xl bg-[#f4d35e] text-[#183628] font-bold py-2.5 text-sm hover:brightness-105 cursor-pointer"
+                    >
+                      <QrCode className="w-4 h-4" />
+                      {pay.pixReceiptText
+                        ? "Atualizar Recibo Pix"
+                        : "Pagar via Pix ao Síndico"}
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {selectedPayment && (
+            <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+              <div className="chalk-card w-full max-w-md p-5 space-y-4">
+                <h3 className="text-lg font-extrabold text-[#f4f7f2]">
+                  Pagar via Pix — {selectedPayment.title}
+                </h3>
+                <div className="bg-[#142d21] rounded-xl p-3.5 border border-white/15 space-y-2">
+                  <p className="text-xs text-[#c2d4c8]">
+                    Transfira{" "}
+                    <strong className="text-[#f4d35e]">
+                      R$ {selectedPayment.amount.toFixed(2)}
+                    </strong>{" "}
+                    direto para a chave Pix do Síndico ({condo.sindicoName}):
+                  </p>
+                  <div className="flex items-center justify-between gap-2 bg-[#204634] px-3 py-2 rounded-lg">
+                    <code className="text-sm font-mono font-bold text-[#f4f7f2] truncate">
+                      {condo.pixKey || "Chave ainda não informada"}
+                    </code>
+                    <button
+                      type="button"
+                      onClick={handleCopyPix}
+                      className="flex items-center gap-1 text-xs font-bold bg-[#f4d35e] text-[#183628] px-2.5 py-1 rounded-md cursor-pointer"
+                    >
+                      <Copy className="w-3.5 h-3.5" />
+                      {copiedPix ? "Copiado!" : "Copiar"}
+                    </button>
+                  </div>
+                </div>
+
+                <form onSubmit={handleRegisterPixPayment} className="space-y-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-[#c2d4c8] mb-1">
+                      Código / Comprovante do Pix (Recibo)
+                    </label>
+                    <input
+                      type="text"
+                      value={receiptCode}
+                      onChange={(e) => setReceiptCode(e.target.value)}
+                      placeholder="Cole o ID da transação ou observação"
+                      className="chalk-input w-full px-3 py-2.5 text-sm"
+                    />
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedPayment(null)}
+                      className="flex-1 rounded-xl bg-white/10 text-white py-2.5 text-sm font-semibold cursor-pointer"
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type="submit"
+                      className="flex-1 rounded-xl bg-emerald-400 text-[#142d21] py-2.5 text-sm font-extrabold cursor-pointer"
+                    >
+                      Registrar Pagamento
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* CONTA */}
+      {activeTab === "conta" && (
+        <div className="space-y-4">
+          <div className="chalk-card p-5 space-y-3">
+            <h2 className="text-lg font-extrabold text-[#f4f7f2]">
+              Minha Conta
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+              <div className="chalk-card-soft p-3">
+                <p className="text-xs text-[#c2d4c8]">Morador</p>
+                <p className="font-bold">{user.name}</p>
+              </div>
+              <div className="chalk-card-soft p-3">
+                <p className="text-xs text-[#c2d4c8]">Apartamento</p>
+                <p className="font-bold">Apto {user.apartmentNumber || "101"}</p>
+              </div>
+              <div className="chalk-card-soft p-3">
+                <p className="text-xs text-[#c2d4c8]">E-mail</p>
+                <p className="font-bold truncate">{user.email}</p>
+              </div>
+              <div className="chalk-card-soft p-3">
+                <p className="text-xs text-[#c2d4c8]">Condomínio</p>
+                <p className="font-bold">
+                  #{condo.number} — {condo.name}
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* EVENTOS */}
+      {activeTab === "eventos" && (
+        <div className="space-y-4">
+          <h2 className="text-lg font-extrabold text-[#f4f7f2]">
+            Eventos e Assembleias
+          </h2>
+          {condoEvents.map((ev) => {
+            const label = `Apt ${user.apartmentNumber || "101"} - ${user.name}`;
+            const confirmed = ev.attendees.includes(label);
+            return (
+              <div key={ev.id} className="chalk-card p-4 space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    {ev.isMandatoryAssembly && (
+                      <span className="inline-block text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-400/30 mb-1">
+                        ASSEMBLEIA OBRIGATÓRIA
+                      </span>
+                    )}
+                    <h3 className="text-base font-bold text-[#f4f7f2]">
+                      {ev.title}
+                    </h3>
+                    <p className="text-xs text-[#f4d35e]">{ev.date}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleToggleAttendance(ev.id, ev.attendees)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${
+                      confirmed
+                        ? "bg-emerald-400 text-[#142d21]"
+                        : "bg-[#f4d35e] text-[#183628]"
+                    }`}
+                  >
+                    {confirmed ? "Presença Confirmada" : "Confirmar Presença"}
+                  </button>
+                </div>
+                <p className="text-sm text-[#c2d4c8]">{ev.description}</p>
+                <div className="flex flex-wrap gap-2 text-xs">
+                  {ev.minutesLabel && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#142d21] border border-white/10">
+                      <FileText className="w-3.5 h-3.5 text-[#f4d35e]" />
+                      {ev.minutesLabel}
+                    </span>
+                  )}
+                  {ev.audioLabel && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#142d21] border border-white/10">
+                      <Volume2 className="w-3.5 h-3.5 text-emerald-400" />
+                      {ev.audioLabel}
+                    </span>
+                  )}
+                </div>
+                <p className="text-[11px] text-[#c2d4c8]">
+                  Participantes registrados ({ev.attendees.length}):{" "}
+                  {ev.attendees.join(", ") || "Nenhum ainda"}
+                </p>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* DESPESAS / VOTAÇÃO */}
+      {activeTab === "despesas" && (
+        <div className="space-y-5">
+          <div className="space-y-3">
+            <h2 className="text-lg font-extrabold text-[#f4f7f2]">
+              Orçamentos para Votação Online
+            </h2>
+            {condoBudgets.map((b) => (
+              <div key={b.id} className="chalk-card p-4 space-y-2.5">
+                <div className="flex justify-between items-start gap-2">
+                  <div>
+                    <h3 className="font-bold text-[#f4f7f2]">{b.title}</h3>
+                    <p className="text-xs text-[#c2d4c8] mt-0.5">
+                      {b.description}
+                    </p>
+                  </div>
+                  <span className="text-base font-extrabold text-[#f4d35e] shrink-0">
+                    R$ {b.amount.toFixed(2)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between pt-2 border-t border-white/10 text-xs">
+                  <span className="text-[#c2d4c8]">
+                    Prazo: {b.deadline} • A favor: {b.votesFor} | Contra:{" "}
+                    {b.votesAgainst}
+                  </span>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleVoteBudget(b.id, b.votesFor, b.votesAgainst, "for")
+                      }
+                      className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold cursor-pointer"
+                    >
+                      <ThumbsUp className="w-3.5 h-3.5" /> Aprovar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleVoteBudget(
+                          b.id,
+                          b.votesFor,
+                          b.votesAgainst,
+                          "against"
+                        )
+                      }
+                      className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-500/20 text-rose-300 font-bold cursor-pointer"
+                    >
+                      <ThumbsDown className="w-3.5 h-3.5" /> Contra
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="space-y-3">
+            <h2 className="text-lg font-extrabold text-[#f4f7f2]">
+              Despesas, Recibos e Notas Fiscais
+            </h2>
+            {expenses.map((doc) => (
+              <div
+                key={doc.id}
+                className="chalk-card p-4 flex items-center justify-between gap-3"
+              >
+                <div>
+                  <h3 className="font-bold text-sm text-[#f4f7f2]">
+                    {doc.title}
+                  </h3>
+                  <p className="text-xs text-[#c2d4c8]">{doc.description}</p>
+                  <p className="text-[11px] text-[#c2d4c8] mt-1">
+                    Data: {doc.uploadedAt}
+                  </p>
+                </div>
+                {doc.amount !== undefined && (
+                  <span className="text-sm font-extrabold text-[#f4d35e] shrink-0">
+                    R$ {doc.amount.toFixed(2)}
+                  </span>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* ESTATUTO */}
+      {activeTab === "estatuto" && (
+        <div className="space-y-3">
+          <h2 className="text-lg font-extrabold text-[#f4f7f2]">
+            Estatuto e Documentos Oficiais
+          </h2>
+          <p className="text-xs text-[#c2d4c8]">
+            Arquivos públicos do condomínio disponibilizados pelo Síndico.
+          </p>
+          {officialDocs.map((doc) => (
+            <div
+              key={doc.id}
+              className="chalk-card p-4 flex items-center justify-between gap-3"
+            >
+              <div className="flex items-start gap-3">
+                <FileText className="w-5 h-5 text-[#f4d35e] shrink-0 mt-0.5" />
+                <div>
+                  <h3 className="font-bold text-sm text-[#f4f7f2]">
+                    {doc.title}
+                  </h3>
+                  <p className="text-xs text-[#c2d4c8]">{doc.description}</p>
+                  <p className="text-[11px] text-[#c2d4c8] mt-1">
+                    Publicado em {doc.uploadedAt}
+                  </p>
+                </div>
+              </div>
+              <a
+                href={doc.fileUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="shrink-0 px-3 py-1.5 rounded-lg bg-[#26533e] hover:bg-[#2f664c] text-xs font-bold text-[#f4d35e]"
+              >
+                Abrir
+              </a>
+            </div>
+          ))}
+        </div>
+      )}
+    </InstagramShell>
+  );
+}
