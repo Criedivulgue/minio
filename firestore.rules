@@ -1,0 +1,93 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isSuperAdmin() {
+      return isSignedIn() && request.auth.token.email == 'criedivulguee@gmail.com';
+    }
+
+    function userProfile() {
+      return get(/databases/$(database)/documents/users/$(request.auth.token.email)).data;
+    }
+
+    function belongsToCondo(condoId) {
+      return isSuperAdmin() || (isSignedIn() && userProfile().condoId == condoId);
+    }
+
+    function isSindicoOf(condoId) {
+      return isSuperAdmin() || (isSignedIn() && userProfile().role == 'sindico' && userProfile().condoId == condoId);
+    }
+
+    // Condomínios precisam de leitura pública na tela de login (?condo=XXXX)
+    match /condominiums/{condoId} {
+      allow read: if true;
+      allow create, delete: if isSuperAdmin();
+      allow update: if isSindicoOf(condoId);
+    }
+
+    match /users/{email} {
+      allow read: if isSignedIn();
+      allow write: if isSuperAdmin() || (isSignedIn() && userProfile().role == 'sindico');
+    }
+
+    match /apartments/{aptId} {
+      allow read: if belongsToCondo(resource.data.condoId);
+      allow create, update: if isSindicoOf(request.resource.data.condoId);
+      allow delete: if false; // Regra do Mínio: nunca deletar apartamentos
+    }
+
+    match /payments/{payId} {
+      allow read: if belongsToCondo(resource.data.condoId);
+      allow create: if isSindicoOf(request.resource.data.condoId);
+      allow update: if belongsToCondo(resource.data.condoId);
+      allow delete: if isSuperAdmin();
+    }
+
+    match /budgets/{budgetId} {
+      allow read: if belongsToCondo(resource.data.condoId);
+      allow create: if isSindicoOf(request.resource.data.condoId);
+      allow update: if belongsToCondo(resource.data.condoId);
+      allow delete: if isSuperAdmin();
+    }
+
+    match /events/{eventId} {
+      allow read: if belongsToCondo(resource.data.condoId);
+      allow create: if isSindicoOf(request.resource.data.condoId);
+      allow update: if belongsToCondo(resource.data.condoId);
+      allow delete: if isSuperAdmin();
+    }
+
+    match /documents/{docId} {
+      allow read: if belongsToCondo(resource.data.condoId);
+      allow create, update: if isSindicoOf(request.resource.data.condoId);
+      allow delete: if isSuperAdmin();
+    }
+
+    match /notes/{noteId} {
+      allow read, write: if isSindicoOf(resource.data.condoId) || isSindicoOf(request.resource.data.condoId);
+    }
+
+    match /platform_config/{docId} {
+      allow read: if isSignedIn();
+      allow write: if isSuperAdmin();
+    }
+
+    match /platform_invoices/{invId} {
+      allow read: if isSuperAdmin() || belongsToCondo(resource.data.condoId);
+      allow create: if isSuperAdmin();
+      allow update: if isSuperAdmin() || isSindicoOf(resource.data.condoId);
+    }
+
+    match /ai_usage/{usageId} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn();
+    }
+
+    match /ai_stats/{docId} {
+      allow read, write: if isSignedIn();
+    }
+  }
+}

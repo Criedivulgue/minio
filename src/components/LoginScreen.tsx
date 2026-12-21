@@ -1,7 +1,10 @@
 "use client";
 
 import React, { useState } from "react";
-import { signInWithEmailAndPassword } from "firebase/auth";
+import {
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
+} from "firebase/auth";
 import { Building2, Lock, Mail, MessageCircle } from "lucide-react";
 import { auth } from "@/lib/firebase";
 import {
@@ -25,6 +28,7 @@ export function LoginScreen({
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [resetMsg, setResetMsg] = useState("");
   const [loading, setLoading] = useState(false);
 
   const matchedCondo = condos.find((c) => c.number === condoNumber.trim());
@@ -87,6 +91,24 @@ export function LoginScreen({
       }
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function handleForgotPassword() {
+    setError("");
+    setResetMsg("");
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!normalizedEmail) {
+      setError("Digite seu e-mail acima antes de clicar em 'Esqueci minha senha'.");
+      return;
+    }
+    try {
+      await sendPasswordResetEmail(auth, normalizedEmail);
+      setResetMsg(
+        `Enviamos um link de redefinição de senha para ${normalizedEmail}. Verifique sua caixa de entrada ou spam.`
+      );
+    } catch {
+      setError("Não foi possível enviar o e-mail de recuperação. Confira o endereço.");
     }
   }
 
@@ -190,12 +212,26 @@ export function LoginScreen({
               </p>
             )}
 
+            {resetMsg && (
+              <p className="text-xs text-emerald-300 bg-emerald-500/10 border border-emerald-400/30 rounded-lg px-3 py-2">
+                {resetMsg}
+              </p>
+            )}
+
             <button
               type="submit"
               disabled={loading}
               className="w-full rounded-xl bg-[#f4d35e] text-[#183628] font-extrabold py-3 text-sm hover:brightness-105 active:scale-[0.99] transition cursor-pointer disabled:opacity-50"
             >
               {loading ? "Entrando..." : "Entrar no Mínio"}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleForgotPassword}
+              className="w-full text-center text-xs text-[#c2d4c8] hover:text-[#f4d35e] underline cursor-pointer pt-1"
+            >
+              Esqueci minha senha
             </button>
           </form>
         </div>

@@ -8,7 +8,7 @@ interface AiAssistantFabProps {
   user: UserProfile;
   condo?: Condominium;
   questionsUsedToday: number;
-  onConsumeQuestion: () => void;
+  onConsumeQuestion: () => Promise<void> | void;
 }
 
 interface ChatMsg {
@@ -26,6 +26,7 @@ export function AiAssistantFab({
 }: AiAssistantFabProps) {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
+  const [loading, setLoading] = useState(false);
   const [messages, setMessages] = useState<ChatMsg[]>([
     {
       from: "ai",
@@ -35,42 +36,56 @@ export function AiAssistantFab({
 
   const remaining = Math.max(0, MAX_DAILY_QUESTIONS - questionsUsedToday);
 
-  function buildSmartReply(question: string): string {
-    const q = question.toLowerCase();
-    if (q.includes("pix") || q.includes("pagar") || q.includes("pagamento")) {
-      if (condo) {
-        return `O pagamento vai direto para o Pix do síndico (${condo.pixKey}). Valor atual do condomínio: R$ ${condo.monthlyFee.toFixed(2)}, com vencimento todo dia ${condo.dueDay}. Após pagar, registre o comprovante na aba Home!`;
-      }
-      return "Para pagar, clique no item em aberto na aba Home, copie a chave Pix do síndico e registre o comprovante.";
-    }
-    if (q.includes("whatsapp") || q.includes("grupo")) {
-      return "Você pode voltar ao grupo do WhatsApp a qualquer momento clicando no botão verde 'Grupo WhatsApp' no topo da tela.";
-    }
-    if (q.includes("estatuto") || q.includes("planta") || q.includes("documento")) {
-      return "Os documentos oficiais (Estatuto, Ofício de Eleição e Plantas) ficam disponíveis na aba Estatuto para todos os moradores.";
-    }
-    if (q.includes("evento") || q.includes("assembleia")) {
-      return "As assembleias obrigatórias e reuniões ficam na aba Eventos, onde você pode confirmar presença e consultar atas e áudios.";
-    }
-    if (user.role === "super_admin") {
-      return `No painel Super Admin você gerencia os condomínios, ativa/desativa o acesso, define mensalidade (atual R$ 6,50/apto com R$ 2,50 de repasse) e acompanha o uso da IA.`;
-    }
-    return `Entendi sua dúvida sobre "${question}". No Mínio, tudo fica organizado nas abas: Home (pagamentos), Eventos, Despesas/Notas e Estatuto. Se precisar falar com os vizinhos, use o botão do Grupo WhatsApp no topo!`;
-  }
-
-  function handleSend(e: React.FormEvent) {
+  async function handleSend(e: React.FormEvent) {
     e.preventDefault();
     const trimmed = input.trim();
-    if (!trimmed || remaining <= 0) return;
+    if (!trimmed || remaining <= 0 || loading) return;
 
-    onConsumeQuestion();
-    const reply = buildSmartReply(trimmed);
-    setMessages((prev) => [
-      ...prev,
-      { from: "user", text: trimmed },
-      { from: "ai", text: reply },
-    ]);
     setInput("");
+    setMessages((prev) => [...prev, { from: "user", text: trimmed }]);
+    setLoading(true);
+
+    try {
+      await onConsumeQuestion();
+      const res = await fetch("/api/ai", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          question: trimmed,
+          role: user.role,
+          userName: user.name,
+          condo: condo
+            ? {
+                number: condo.number,
+                name: condo.name,
+                pixKey: condo.pixKey,
+                monthlyFee: condo.monthlyFee,
+                dueDay: condo.dueDay,
+              }
+            : undefined,
+        }),
+      });
+      const data = (await res.json()) as { reply?: string };
+      setMessages((prev) => [
+        ...prev,
+        {
+          from: "ai",
+          text:
+            data.reply ||
+            "Não consegui gerar a resposta agora. Tente novamente mais tarde.",
+        },
+      ]);
+    } catch {
+      setMessages((prev) => [
+        ...prev,
+        {
+          from: "ai",
+          text: "Erro de conexão ao consultar a IA. Tente novamente.",
+        },
+      ]);
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
@@ -119,6 +134,11 @@ export function AiAssistantFab({
                 {m.text}
               </div>
             ))}
+            {loading && (
+              <div className="p-2.5 rounded-xl bg-[#152e22] text-[#c2d4c8] mr-6 border border-white/10 text-xs">
+                Pensando...
+              </div>
+            )}
           </div>
 
           <form
@@ -129,7 +149,7 @@ export function AiAssistantFab({
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              disabled={remaining <= 0}
+              disabled={remaining <= 0 || loading}
               placeholder={
                 remaining > 0
                   ? "Pergunte sobre Pix, estatuto..."
@@ -139,7 +159,7 @@ export function AiAssistantFab({
             />
             <button
               type="submit"
-              disabled={remaining <= 0 || !input.trim()}
+              disabled={remaining <= 0 || loading || !input.trim()}
               className="rounded-xl bg-[#f4d35e] text-[#183628] px-3 py-2 font-semibold disabled:opacity-40 cursor-pointer"
             >
               <Send className="w-4 h-4" />

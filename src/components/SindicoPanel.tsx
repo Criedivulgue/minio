@@ -3,15 +3,20 @@
 import React, { useState } from "react";
 import {
   CalendarPlus,
+  Check,
   CheckCircle2,
   ClipboardList,
   Copy,
   Eye,
   EyeOff,
+  FileText,
   Home,
   NotebookPen,
   Plus,
+  Receipt,
   Settings,
+  Upload,
+  Volume2,
   Wallet,
 } from "lucide-react";
 import { InstagramShell, NavItem } from "@/components/InstagramShell";
@@ -19,6 +24,7 @@ import { MinioState } from "@/lib/demo-store";
 import {
   createApartmentInDb,
   createBudgetInDb,
+  createDocumentInDb,
   createEventInDb,
   createNoteInDb,
   createPaymentInDb,
@@ -26,10 +32,13 @@ import {
   saveUserProfile,
   updateApartmentInDb,
   updateCondominiumInDb,
+  updateEventInDb,
+  updateNoteInDb,
   updatePaymentInDb,
+  updatePlatformInvoiceInDb,
   uploadCondoFile,
 } from "@/lib/firestore-service";
-import { Condominium, UserProfile } from "@/types/minio";
+import { CondoDocument, Condominium, UserProfile } from "@/types/minio";
 
 interface SindicoPanelProps {
   user: UserProfile;
@@ -53,21 +62,41 @@ export function SindicoPanel({
   const [residentPassword, setResidentPassword] = useState("");
   const [aptMsg, setAptMsg] = useState("");
 
+  // Documentos oficiais
+  const [docCategory, setDocCategory] =
+    useState<CondoDocument["category"]>("estatuto");
+  const [docTitle, setDocTitle] = useState("");
+  const [docDesc, setDocDesc] = useState("");
+  const [docFile, setDocFile] = useState<File | null>(null);
+  const [docMsg, setDocMsg] = useState("");
+
+  // Financeiro: mensalidades, taxa extra, orçamento, despesa/nota
+  const [genMsg, setGenMsg] = useState("");
   const [extraTitle, setExtraTitle] = useState("");
   const [extraAmount, setExtraAmount] = useState("");
   const [budgetTitle, setBudgetTitle] = useState("");
   const [budgetDesc, setBudgetDesc] = useState("");
   const [budgetAmount, setBudgetAmount] = useState("");
+  const [budgetDeadline, setBudgetDeadline] = useState("");
 
+  const [expTitle, setExpTitle] = useState("");
+  const [expDesc, setExpDesc] = useState("");
+  const [expAmount, setExpAmount] = useState("");
+  const [expFile, setExpFile] = useState<File | null>(null);
+
+  // Eventos
   const [eventTitle, setEventTitle] = useState("");
   const [eventDate, setEventDate] = useState("");
   const [eventDesc, setEventDesc] = useState("");
   const [eventMandatory, setEventMandatory] = useState(false);
 
+  // Planos
   const [noteTitle, setNoteTitle] = useState("");
   const [noteContent, setNoteContent] = useState("");
   const [noteDate, setNoteDate] = useState("");
   const [copiedLetter, setCopiedLetter] = useState(false);
+  const [copiedAdminPix, setCopiedAdminPix] = useState(false);
+  const [platformReceipt, setPlatformReceipt] = useState("");
 
   const navItems: NavItem[] = [
     { id: "home", label: "Pagamentos", icon: <Home className="w-5 h-5" /> },
@@ -89,10 +118,17 @@ export function SindicoPanel({
     },
   ];
 
+  const today = new Date().toISOString().slice(0, 10);
+  const currentMonthRef = today.slice(0, 7);
+
   const condoPayments = state.payments.filter((p) => p.condoId === condo.id);
   const condoApts = state.apartments.filter((a) => a.condoId === condo.id);
   const condoEvents = state.events.filter((e) => e.condoId === condo.id);
   const condoNotes = state.notes.filter((n) => n.condoId === condo.id);
+  const condoDocs = state.documents.filter((d) => d.condoId === condo.id);
+  const myPlatformInvoices = (state.platformInvoices || []).filter(
+    (inv) => inv.condoId === condo.id
+  );
 
   const originUrl =
     typeof window !== "undefined" ? window.location.origin : "https://minio.app";
@@ -111,12 +147,94 @@ Para garantir mais TRANSPARÊNCIA, ORGANIZAÇÃO e SEGURANÇA na gestão do noss
 Atenciosamente,
 ${condo.sindicoName} — Síndico`;
 
+  async function uploadFileSafe(path: string, file: File): Promise<string> {
+    try {
+      return await uploadCondoFile(path, file);
+    } catch {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          if (typeof reader.result === "string") resolve(reader.result);
+          else reject(new Error("Falha ao ler arquivo"));
+        };
+        reader.onerror = () => reject(new Error("Falha ao ler arquivo"));
+        reader.readAsDataURL(file);
+      });
+    }
+  }
+
   async function handleConfirmPix(paymentId: string) {
     await updatePaymentInDb(paymentId, {
       status: "pago",
       confirmedBySindico: true,
-      confirmedAt: new Date().toISOString().slice(0, 10),
+      confirmedAt: today,
     });
+  }
+
+  async function handleGenerateMonthlyCharges() {
+    setGenMsg("");
+    const activeApts = condoApts.filter((a) => !a.hidden);
+    if (activeApts.length === 0) {
+      setGenMsg("Cadastre ao menos 1 apartamento ativo em Config.");
+      return;
+    }
+
+    const dueDateStr = `${currentMonthRef}-${String(condo.dueDay).padStart(2, "0")}`;
+    let createdCount = 0;
+
+    for (const apt of activeApts) {
+      const hasCondo = condoPayments.some(
+        (p) =>
+          p.apartmentNumber === apt.number &&
+          p.monthRef === currentMonthRef &&
+          p.type === "condominio"
+      );
+      if (!hasCondo) {
+        await createPaymentInDb({
+          id: `pay-condo-${currentMonthRef}-${apt.number}-${Date.now()}`,
+          condoId: condo.id,
+          apartmentNumber: apt.number,
+          residentName: apt.residentName,
+          type: "condominio",
+          title: `Condomínio ${currentMonthRef}`,
+          monthRef: currentMonthRef,
+          amount: condo.monthlyFee,
+          dueDate: dueDateStr,
+          status: dueDateStr < today ? "vencido" : "a_vencer",
+          confirmedBySindico: false,
+        });
+        createdCount++;
+      }
+
+      const hasAppFee = condoPayments.some(
+        (p) =>
+          p.apartmentNumber === apt.number &&
+          p.monthRef === currentMonthRef &&
+          p.type === "taxa_app"
+      );
+      if (!hasAppFee && condo.appFeePerApt > 0) {
+        await createPaymentInDb({
+          id: `pay-app-${currentMonthRef}-${apt.number}-${Date.now() + 1}`,
+          condoId: condo.id,
+          apartmentNumber: apt.number,
+          residentName: apt.residentName,
+          type: "taxa_app",
+          title: `Taxa App Mínio ${currentMonthRef}`,
+          monthRef: currentMonthRef,
+          amount: condo.appFeePerApt,
+          dueDate: dueDateStr,
+          status: dueDateStr < today ? "vencido" : "a_vencer",
+          confirmedBySindico: false,
+        });
+        createdCount++;
+      }
+    }
+
+    setGenMsg(
+      createdCount > 0
+        ? `${createdCount} cobrança(s) gerada(s) para ${currentMonthRef}!`
+        : `As cobranças de ${currentMonthRef} já foram geradas para todos os apartamentos.`
+    );
   }
 
   async function updateCondoField(patch: Partial<Condominium>) {
@@ -126,21 +244,37 @@ ${condo.sindicoName} — Síndico`;
   async function handleImageUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
-    try {
-      const url = await uploadCondoFile(
-        `condos/${condo.id}/cover-${Date.now()}-${file.name}`,
-        file
-      );
-      await updateCondoField({ imageUrl: url });
-    } catch {
-      const reader = new FileReader();
-      reader.onload = async () => {
-        if (typeof reader.result === "string") {
-          await updateCondoField({ imageUrl: reader.result });
-        }
-      };
-      reader.readAsDataURL(file);
+    const url = await uploadFileSafe(
+      `condos/${condo.id}/cover-${Date.now()}-${file.name}`,
+      file
+    );
+    await updateCondoField({ imageUrl: url });
+  }
+
+  async function handlePublishOfficialDoc(e: React.FormEvent) {
+    e.preventDefault();
+    setDocMsg("");
+    if (!docTitle.trim() || !docFile) {
+      setDocMsg("Informe o título e selecione o arquivo.");
+      return;
     }
+    const url = await uploadFileSafe(
+      `condos/${condo.id}/docs/${Date.now()}-${docFile.name}`,
+      docFile
+    );
+    await createDocumentInDb({
+      id: `doc-${Date.now()}`,
+      condoId: condo.id,
+      category: docCategory,
+      title: docTitle.trim(),
+      description: docDesc.trim(),
+      fileUrl: url,
+      uploadedAt: today,
+    });
+    setDocTitle("");
+    setDocDesc("");
+    setDocFile(null);
+    setDocMsg("Documento publicado para todos os moradores!");
   }
 
   async function handleAddApartment(e: React.FormEvent) {
@@ -194,6 +328,7 @@ ${condo.sindicoName} — Síndico`;
     if (!extraTitle.trim() || isNaN(val)) return;
 
     const activeApts = condoApts.filter((a) => !a.hidden);
+    const dueDateStr = `${currentMonthRef}-${String(condo.extraFeeDueDay).padStart(2, "0")}`;
     await Promise.all(
       activeApts.map((a, idx) =>
         createPaymentInDb({
@@ -203,10 +338,10 @@ ${condo.sindicoName} — Síndico`;
           residentName: a.residentName,
           type: "taxa_extra",
           title: extraTitle.trim(),
-          monthRef: new Date().toISOString().slice(0, 7),
+          monthRef: currentMonthRef,
           amount: val,
-          dueDate: `2026-12-${String(condo.extraFeeDueDay).padStart(2, "0")}`,
-          status: "a_vencer",
+          dueDate: dueDateStr,
+          status: dueDateStr < today ? "vencido" : "a_vencer",
           confirmedBySindico: false,
         })
       )
@@ -227,7 +362,7 @@ ${condo.sindicoName} — Síndico`;
         budgetDesc.trim() ||
         "Sem quórum ou votos contrários até o prazo, será considerado aprovado.",
       amount: val,
-      deadline: "2027-01-10",
+      deadline: budgetDeadline || today,
       votesFor: 0,
       votesAgainst: 0,
       status: "aberto",
@@ -235,6 +370,33 @@ ${condo.sindicoName} — Síndico`;
     setBudgetTitle("");
     setBudgetDesc("");
     setBudgetAmount("");
+    setBudgetDeadline("");
+  }
+
+  async function handleAddExpense(e: React.FormEvent) {
+    e.preventDefault();
+    const val = parseFloat(expAmount);
+    if (!expTitle.trim() || isNaN(val)) return;
+    const url = expFile
+      ? await uploadFileSafe(
+          `condos/${condo.id}/expenses/${Date.now()}-${expFile.name}`,
+          expFile
+        )
+      : "#";
+    await createDocumentInDb({
+      id: `exp-${Date.now()}`,
+      condoId: condo.id,
+      category: "despesa_nota",
+      title: expTitle.trim(),
+      description: expDesc.trim(),
+      amount: val,
+      fileUrl: url,
+      uploadedAt: today,
+    });
+    setExpTitle("");
+    setExpDesc("");
+    setExpAmount("");
+    setExpFile(null);
   }
 
   async function handleAddEvent(e: React.FormEvent) {
@@ -253,6 +415,28 @@ ${condo.sindicoName} — Síndico`;
     setEventDate("");
     setEventDesc("");
     setEventMandatory(false);
+  }
+
+  async function handleEventAttachment(
+    eventId: string,
+    kind: "minutes" | "audio",
+    file: File
+  ) {
+    const url = await uploadFileSafe(
+      `condos/${condo.id}/events/${eventId}-${kind}-${file.name}`,
+      file
+    );
+    if (kind === "minutes") {
+      await updateEventInDb(eventId, {
+        minutesLabel: file.name,
+        minutesUrl: url,
+      });
+    } else {
+      await updateEventInDb(eventId, {
+        audioLabel: file.name,
+        audioUrl: url,
+      });
+    }
   }
 
   async function handleAddNote(e: React.FormEvent) {
@@ -280,63 +464,96 @@ ${condo.sindicoName} — Síndico`;
       onSelectTab={setActiveTab}
       onLogout={onLogout}
     >
-      {/* HOME: BAIXA MANUAL DE PIX */}
+      {/* HOME: BAIXA MANUAL DE PIX + GERAR MENSALIDADES */}
       {activeTab === "home" && (
         <div className="space-y-4">
-          <div className="chalk-card p-4">
-            <h2 className="text-lg font-extrabold text-[#f4f7f2]">
-              Pagamentos dos Moradores (Baixa Manual Pix)
-            </h2>
-            <p className="text-xs text-[#c2d4c8]">
-              Confirme na sua conta bancária e dê baixa manualmente aqui.
-            </p>
+          <div className="chalk-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-extrabold text-[#f4f7f2]">
+                Pagamentos dos Moradores (Baixa Manual Pix)
+              </h2>
+              <p className="text-xs text-[#c2d4c8]">
+                Confirme na sua conta bancária e dê baixa manualmente aqui.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleGenerateMonthlyCharges}
+              className="rounded-xl bg-[#f4d35e] text-[#183628] font-extrabold px-3.5 py-2 text-xs hover:brightness-105 cursor-pointer shrink-0"
+            >
+              + Gerar Mensalidades ({currentMonthRef})
+            </button>
           </div>
+
+          {genMsg && (
+            <p className="text-xs text-[#f4d35e] bg-[#142d21] border border-[#f4d35e]/30 rounded-xl px-3.5 py-2.5">
+              {genMsg}
+            </p>
+          )}
 
           {condoPayments.length === 0 && (
             <div className="chalk-card p-6 text-center text-sm text-[#c2d4c8]">
-              Nenhum pagamento registrado ainda para este condomínio.
+              Nenhum pagamento registrado ainda. Clique em &quot;Gerar Mensalidades&quot; acima.
             </div>
           )}
 
-          {condoPayments.map((p) => (
-            <div
-              key={p.id}
-              className="chalk-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-            >
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="px-2 py-0.5 rounded-full bg-[#26533e] text-[#f4d35e] text-xs font-bold">
-                    Apto {p.apartmentNumber}
-                  </span>
-                  <span className="text-sm font-bold text-[#f4f7f2]">
-                    {p.residentName}
-                  </span>
-                </div>
-                <p className="text-xs text-[#c2d4c8] mt-1">
-                  {p.title} • R$ {p.amount.toFixed(2)} • Venc: {p.dueDate}
-                </p>
-                {p.pixReceiptText && (
-                  <p className="text-xs text-[#f4d35e] mt-1">
-                    Recibo informado: {p.pixReceiptText}
+          {condoPayments.map((p) => {
+            const isOverdue = p.status !== "pago" && p.dueDate < today;
+            return (
+              <div
+                key={p.id}
+                className="chalk-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              >
+                <div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="px-2 py-0.5 rounded-full bg-[#26533e] text-[#f4d35e] text-xs font-bold">
+                      Apto {p.apartmentNumber}
+                    </span>
+                    <span className="text-sm font-bold text-[#f4f7f2]">
+                      {p.residentName}
+                    </span>
+                    {isOverdue && (
+                      <span className="px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 text-[10px] font-bold">
+                        VENCIDO
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-[#c2d4c8] mt-1">
+                    {p.title} • R$ {p.amount.toFixed(2)} • Venc: {p.dueDate}
                   </p>
+                  {p.pixReceiptText && (
+                    <p className="text-xs text-[#f4d35e] mt-1">
+                      Recibo informado: {p.pixReceiptText}
+                    </p>
+                  )}
+                  {p.pixReceiptFileUrl && (
+                    <a
+                      href={p.pixReceiptFileUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-block text-xs text-emerald-300 underline mt-1"
+                    >
+                      Abrir Comprovante Anexado
+                    </a>
+                  )}
+                </div>
+
+                {p.status === "pago" ? (
+                  <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-300 bg-emerald-500/20 px-3 py-1.5 rounded-xl">
+                    <CheckCircle2 className="w-4 h-4" /> Baixa Confirmada
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => handleConfirmPix(p.id)}
+                    className="rounded-xl bg-emerald-400 text-[#142d21] font-extrabold px-4 py-2 text-xs hover:brightness-105 cursor-pointer shrink-0"
+                  >
+                    Dar Baixa Manual
+                  </button>
                 )}
               </div>
-
-              {p.status === "pago" ? (
-                <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-300 bg-emerald-500/20 px-3 py-1.5 rounded-xl">
-                  <CheckCircle2 className="w-4 h-4" /> Baixa Confirmada
-                </span>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => handleConfirmPix(p.id)}
-                  className="rounded-xl bg-emerald-400 text-[#142d21] font-extrabold px-4 py-2 text-xs hover:brightness-105 cursor-pointer shrink-0"
-                >
-                  Dar Baixa Manual
-                </button>
-              )}
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -407,7 +624,7 @@ ${condo.sindicoName} — Síndico`;
 
             <div>
               <label className="block text-xs text-[#c2d4c8] mb-1">
-                Imagem do Condomínio (enviada ao Storage)
+                Imagem do Condomínio (aparece na tela de login)
               </label>
               <input
                 type="file"
@@ -418,6 +635,69 @@ ${condo.sindicoName} — Síndico`;
             </div>
           </div>
 
+          {/* Publicar Documentos Oficiais */}
+          <form
+            onSubmit={handlePublishOfficialDoc}
+            className="chalk-card p-4 space-y-3"
+          >
+            <h3 className="font-bold text-[#f4f7f2] flex items-center gap-2">
+              <FileText className="w-4 h-4 text-[#f4d35e]" />
+              Publicar Documentos Oficiais (Estatuto, Eleição, Plantas)
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <select
+                value={docCategory}
+                onChange={(e) =>
+                  setDocCategory(e.target.value as CondoDocument["category"])
+                }
+                className="chalk-input px-3 py-2 text-sm"
+              >
+                <option value="estatuto">Estatuto Oficial</option>
+                <option value="eleicao">Ofício de Eleição</option>
+                <option value="planta_padrao">Planta Padrão</option>
+                <option value="planta_excecao">Planta Exceção</option>
+              </select>
+              <input
+                type="text"
+                placeholder="Título do documento"
+                value={docTitle}
+                onChange={(e) => setDocTitle(e.target.value)}
+                className="chalk-input px-3 py-2 text-sm"
+              />
+            </div>
+            <input
+              type="text"
+              placeholder="Descrição curta (opcional)"
+              value={docDesc}
+              onChange={(e) => setDocDesc(e.target.value)}
+              className="chalk-input w-full px-3 py-2 text-sm"
+            />
+            <input
+              type="file"
+              accept=".pdf,image/*"
+              onChange={(e) => setDocFile(e.target.files?.[0] || null)}
+              className="text-xs text-[#c2d4c8] file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-[#26533e] file:text-[#f4d35e] file:font-bold cursor-pointer"
+            />
+            {docMsg && <p className="text-xs text-[#f4d35e]">{docMsg}</p>}
+            <button
+              type="submit"
+              className="rounded-xl bg-[#f4d35e] text-[#183628] font-bold px-4 py-2 text-sm cursor-pointer"
+            >
+              Publicar Documento
+            </button>
+            {condoDocs.filter((d) => d.category !== "despesa_nota").length >
+              0 && (
+              <p className="text-[11px] text-[#c2d4c8]">
+                Publicados:{" "}
+                {condoDocs
+                  .filter((d) => d.category !== "despesa_nota")
+                  .map((d) => d.title)
+                  .join(" • ")}
+              </p>
+            )}
+          </form>
+
+          {/* Modelo do Ofício */}
           <div className="chalk-card p-4 space-y-2.5">
             <div className="flex items-center justify-between">
               <h3 className="font-bold text-[#f4f7f2] flex items-center gap-2">
@@ -442,6 +722,7 @@ ${condo.sindicoName} — Síndico`;
             </pre>
           </div>
 
+          {/* Apartamentos */}
           <div className="chalk-card p-4 space-y-3">
             <div>
               <h3 className="font-bold text-[#f4f7f2]">
@@ -588,26 +869,161 @@ ${condo.sindicoName} — Síndico`;
               className="chalk-input w-full px-3 py-2 text-sm"
               rows={2}
             />
-            <div className="flex gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <input
                 type="number"
                 placeholder="Valor total (R$)"
                 value={budgetAmount}
                 onChange={(e) => setBudgetAmount(e.target.value)}
-                className="chalk-input flex-1 px-3 py-2 text-sm"
+                className="chalk-input px-3 py-2 text-sm"
               />
-              <button
-                type="submit"
-                className="rounded-xl bg-emerald-400 text-[#142d21] font-bold px-4 py-2 text-sm cursor-pointer"
-              >
-                Abrir Votação
-              </button>
+              <input
+                type="date"
+                value={budgetDeadline}
+                onChange={(e) => setBudgetDeadline(e.target.value)}
+                className="chalk-input px-3 py-2 text-sm"
+              />
             </div>
+            <button
+              type="submit"
+              className="rounded-xl bg-emerald-400 text-[#142d21] font-bold px-4 py-2 text-sm cursor-pointer"
+            >
+              Abrir Votação
+            </button>
           </form>
+
+          <form onSubmit={handleAddExpense} className="chalk-card p-4 space-y-3">
+            <h2 className="text-base font-extrabold text-[#f4f7f2] flex items-center gap-2">
+              <Receipt className="w-4 h-4 text-[#f4d35e]" />
+              Lançar Despesa / Recibo / Nota Fiscal
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <input
+                type="text"
+                placeholder="Título da despesa"
+                value={expTitle}
+                onChange={(e) => setExpTitle(e.target.value)}
+                className="chalk-input sm:col-span-2 px-3 py-2 text-sm"
+              />
+              <input
+                type="number"
+                placeholder="Valor (R$)"
+                value={expAmount}
+                onChange={(e) => setExpAmount(e.target.value)}
+                className="chalk-input px-3 py-2 text-sm"
+              />
+            </div>
+            <input
+              type="text"
+              placeholder="Detalhes da nota/serviço"
+              value={expDesc}
+              onChange={(e) => setExpDesc(e.target.value)}
+              className="chalk-input w-full px-3 py-2 text-sm"
+            />
+            <input
+              type="file"
+              accept=".pdf,image/*"
+              onChange={(e) => setExpFile(e.target.files?.[0] || null)}
+              className="text-xs text-[#c2d4c8] file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-[#26533e] file:text-[#f4d35e] file:font-bold cursor-pointer"
+            />
+            <button
+              type="submit"
+              className="rounded-xl bg-[#f4d35e] text-[#183628] font-bold px-4 py-2 text-sm cursor-pointer"
+            >
+              Publicar Despesa
+            </button>
+          </form>
+
+          {/* Assinatura do App Mínio (Pagamento ao Super Admin) */}
+          <div className="chalk-card p-4 space-y-3">
+            <h2 className="text-base font-extrabold text-[#f4f7f2]">
+              Assinatura do Aplicativo Mínio (Pagamento ao Super Admin)
+            </h2>
+            <div className="bg-[#142d21] p-3 rounded-xl border border-white/10 flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-[11px] text-[#c2d4c8]">
+                  Chave Pix do Super Admin:
+                </p>
+                <code className="text-xs font-mono font-bold text-[#f4d35e] truncate block">
+                  {state.superAdminPixKey || "Ainda não cadastrada pelo Admin"}
+                </code>
+              </div>
+              {state.superAdminPixKey && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(
+                      state.superAdminPixKey || ""
+                    );
+                    setCopiedAdminPix(true);
+                    setTimeout(() => setCopiedAdminPix(false), 2000);
+                  }}
+                  className="shrink-0 px-3 py-1.5 rounded-lg bg-[#f4d35e] text-[#183628] text-xs font-bold cursor-pointer"
+                >
+                  {copiedAdminPix ? "Copiado!" : "Copiar Pix"}
+                </button>
+              )}
+            </div>
+
+            {myPlatformInvoices.length === 0 ? (
+              <p className="text-xs text-[#c2d4c8]">
+                Nenhuma fatura da plataforma emitida até o momento.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {myPlatformInvoices.map((inv) => (
+                  <div
+                    key={inv.id}
+                    className="chalk-card-soft p-3 space-y-2 text-xs"
+                  >
+                    <div className="flex justify-between items-center">
+                      <span className="font-bold text-[#f4f7f2]">
+                        {inv.monthRef} — Líquido: R$ {inv.netAmount.toFixed(2)}
+                      </span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full font-bold ${
+                          inv.status === "pago"
+                            ? "bg-emerald-500/20 text-emerald-300"
+                            : "bg-amber-400/20 text-amber-200"
+                        }`}
+                      >
+                        {inv.status === "pago" ? "Pago" : "Pendente"}
+                      </span>
+                    </div>
+                    {inv.status !== "pago" && (
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          placeholder="Código/comprovante do Pix"
+                          value={platformReceipt}
+                          onChange={(e) => setPlatformReceipt(e.target.value)}
+                          className="chalk-input flex-1 px-2.5 py-1.5 text-xs"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!platformReceipt.trim()) return;
+                            updatePlatformInvoiceInDb(inv.id, {
+                              receiptText: platformReceipt.trim(),
+                              paidAt: today,
+                            });
+                            setPlatformReceipt("");
+                          }}
+                          className="px-3 py-1.5 rounded-lg bg-emerald-400 text-[#142d21] font-bold cursor-pointer"
+                        >
+                          Informar Pix
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       )}
 
-      {/* EVENTOS */}
+      {/* EVENTOS + ANEXAR ATA E ÁUDIO */}
       {activeTab === "eventos" && (
         <div className="space-y-4">
           <form onSubmit={handleAddEvent} className="chalk-card p-4 space-y-3">
@@ -652,7 +1068,7 @@ ${condo.sindicoName} — Síndico`;
           </form>
 
           {condoEvents.map((ev) => (
-            <div key={ev.id} className="chalk-card p-4 space-y-1.5">
+            <div key={ev.id} className="chalk-card p-4 space-y-2.5">
               <div className="flex justify-between items-center">
                 <h3 className="font-bold text-sm text-[#f4f7f2]">{ev.title}</h3>
                 <span className="text-xs text-[#f4d35e]">{ev.date}</span>
@@ -660,6 +1076,34 @@ ${condo.sindicoName} — Síndico`;
               <p className="text-xs text-[#c2d4c8]">
                 Participação registrada: {ev.attendees.length} morador(es)
               </p>
+              <div className="flex flex-wrap gap-2 pt-1">
+                <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#26533e] text-xs font-bold text-[#f4d35e] cursor-pointer">
+                  <Upload className="w-3.5 h-3.5" />
+                  {ev.minutesLabel ? `Ata: ${ev.minutesLabel}` : "Anexar Ata"}
+                  <input
+                    type="file"
+                    accept=".pdf,image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) handleEventAttachment(ev.id, "minutes", f);
+                    }}
+                  />
+                </label>
+                <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#26533e] text-xs font-bold text-emerald-300 cursor-pointer">
+                  <Volume2 className="w-3.5 h-3.5" />
+                  {ev.audioLabel ? `Áudio: ${ev.audioLabel}` : "Anexar Áudio"}
+                  <input
+                    type="file"
+                    accept="audio/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) handleEventAttachment(ev.id, "audio", f);
+                    }}
+                  />
+                </label>
+              </div>
             </div>
           ))}
         </div>
@@ -703,16 +1147,39 @@ ${condo.sindicoName} — Síndico`;
           </form>
 
           {condoNotes.map((n) => (
-            <div key={n.id} className="chalk-card p-4 space-y-1">
-              <div className="flex justify-between items-center">
-                <h3 className="font-bold text-sm text-[#f4f7f2]">{n.title}</h3>
+            <div
+              key={n.id}
+              className={`chalk-card p-4 flex items-start justify-between gap-3 ${
+                n.done ? "opacity-60" : ""
+              }`}
+            >
+              <div className="space-y-1">
+                <h3
+                  className={`font-bold text-sm text-[#f4f7f2] ${
+                    n.done ? "line-through" : ""
+                  }`}
+                >
+                  {n.title}
+                </h3>
                 {n.goalDate && (
-                  <span className="text-xs text-[#f4d35e]">
+                  <span className="inline-block text-xs text-[#f4d35e]">
                     Meta: {n.goalDate}
                   </span>
                 )}
+                <p className="text-xs text-[#c2d4c8]">{n.content}</p>
               </div>
-              <p className="text-xs text-[#c2d4c8]">{n.content}</p>
+              <button
+                type="button"
+                onClick={() => updateNoteInDb(n.id, { done: !n.done })}
+                className={`shrink-0 flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
+                  n.done
+                    ? "bg-emerald-500/20 text-emerald-300"
+                    : "bg-white/10 text-[#f4f7f2]"
+                }`}
+              >
+                <Check className="w-3.5 h-3.5" />
+                {n.done ? "Concluído" : "Concluir"}
+              </button>
             </div>
           ))}
         </div>

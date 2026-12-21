@@ -30,6 +30,8 @@ export interface Condominium {
   billingCycle: "mensal" | "anual";
   sindicoEmail: string;
   sindicoName: string;
+  maintenanceMode?: boolean;
+  maintenanceMessage?: string;
   createdAt: string;
 }
 
@@ -54,7 +56,8 @@ export interface PaymentRecord {
   amount: number;
   dueDate: string;
   status: PaymentStatus;
-  pixReceiptText?: string; // Comprovante/código ou URL do recibo
+  pixReceiptText?: string; // Comprovante/código ou observação
+  pixReceiptFileUrl?: string; // Foto ou PDF do comprovante no Storage
   pixPaidAt?: string;
   confirmedBySindico: boolean;
   confirmedAt?: string;
@@ -81,7 +84,9 @@ export interface CondoEvent {
   isMandatoryAssembly: boolean;
   attendees: string[];
   minutesLabel?: string; // Ata anexada
+  minutesUrl?: string;
   audioLabel?: string; // Áudio da reunião
+  audioUrl?: string;
 }
 
 export interface CondoDocument {
@@ -108,3 +113,19 @@ export interface SindicoNote {
   goalDate?: string;
   done: boolean;
 }
+
+export interface PlatformInvoice {
+  id: string;
+  condoId: string;
+  condoNumber: string;
+  condoName: string;
+  monthRef: string;
+  amount: number;
+  sindicoShare: number;
+  netAmount: number;
+  status: "pago" | "pendente";
+  receiptText?: string;
+  paidAt?: string;
+  confirmedAt?: string;
+}
+

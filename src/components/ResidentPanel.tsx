@@ -22,6 +22,7 @@ import {
   updateBudgetInDb,
   updateEventInDb,
   updatePaymentInDb,
+  uploadCondoFile,
 } from "@/lib/firestore-service";
 import { Condominium, PaymentRecord, UserProfile } from "@/types/minio";
 
@@ -43,6 +44,8 @@ export function ResidentPanel({
     null
   );
   const [receiptCode, setReceiptCode] = useState("");
+  const [receiptFile, setReceiptFile] = useState<File | null>(null);
+  const [uploadingPix, setUploadingPix] = useState(false);
   const [copiedPix, setCopiedPix] = useState(false);
 
   const navItems: NavItem[] = [
@@ -65,6 +68,8 @@ export function ResidentPanel({
     },
   ];
 
+  const today = new Date().toISOString().slice(0, 10);
+
   const myPayments = state.payments.filter(
     (p) =>
       p.condoId === condo.id &&
@@ -85,16 +90,42 @@ export function ResidentPanel({
   async function handleRegisterPixPayment(e: React.FormEvent) {
     e.preventDefault();
     if (!selectedPayment) return;
-    const code =
-      receiptCode.trim() ||
-      `PIX-${Date.now().toString().slice(-6)}-APTO${user.apartmentNumber || "101"}`;
+    setUploadingPix(true);
+    try {
+      let fileUrl = selectedPayment.pixReceiptFileUrl;
+      if (receiptFile) {
+        try {
+          fileUrl = await uploadCondoFile(
+            `condos/${condo.id}/receipts/${selectedPayment.id}-${receiptFile.name}`,
+            receiptFile
+          );
+        } catch {
+          fileUrl = await new Promise<string>((resolve) => {
+            const reader = new FileReader();
+            reader.onload = () =>
+              resolve(
+                typeof reader.result === "string" ? reader.result : ""
+              );
+            reader.readAsDataURL(receiptFile);
+          });
+        }
+      }
 
-    await updatePaymentInDb(selectedPayment.id, {
-      pixReceiptText: code,
-      pixPaidAt: new Date().toISOString().slice(0, 10),
-    });
-    setReceiptCode("");
-    setSelectedPayment(null);
+      const code =
+        receiptCode.trim() ||
+        `PIX-${Date.now().toString().slice(-6)}-APTO${user.apartmentNumber || "101"}`;
+
+      await updatePaymentInDb(selectedPayment.id, {
+        pixReceiptText: code,
+        ...(fileUrl ? { pixReceiptFileUrl: fileUrl } : {}),
+        pixPaidAt: today,
+      });
+      setReceiptCode("");
+      setReceiptFile(null);
+      setSelectedPayment(null);
+    } finally {
+      setUploadingPix(false);
+    }
   }
 
   async function handleToggleAttendance(
@@ -170,15 +201,20 @@ export function ResidentPanel({
 
           <div className="space-y-3">
             {myPayments.map((pay) => {
+              const effectiveStatus =
+                pay.status === "a_vencer" && pay.dueDate < today
+                  ? "vencido"
+                  : pay.status;
+
               const statusStyle =
-                pay.status === "pago"
+                effectiveStatus === "pago"
                   ? {
                       border: "border-l-4 border-l-emerald-400",
                       badge: "bg-emerald-500/20 text-emerald-300",
                       icon: <CheckCircle2 className="w-4 h-4 text-emerald-400" />,
                       label: "Pago",
                     }
-                  : pay.status === "a_vencer"
+                  : effectiveStatus === "a_vencer"
                     ? {
                         border: "border-l-4 border-l-amber-300",
                         badge: "bg-amber-400/20 text-amber-200",
@@ -224,17 +260,32 @@ export function ResidentPanel({
                     </div>
                   </div>
 
-                  {pay.pixReceiptText && (
-                    <div className="text-xs bg-[#142d21] rounded-lg p-2.5 border border-white/10 text-[#c2d4c8]">
-                      <span className="font-bold text-[#f4d35e]">
-                        Recibo Pix:{" "}
-                      </span>
-                      {pay.pixReceiptText}{" "}
-                      {!pay.confirmedBySindico && "— Aguardando baixa do síndico"}
+                  {(pay.pixReceiptText || pay.pixReceiptFileUrl) && (
+                    <div className="text-xs bg-[#142d21] rounded-lg p-2.5 border border-white/10 text-[#c2d4c8] space-y-1">
+                      {pay.pixReceiptText && (
+                        <p>
+                          <span className="font-bold text-[#f4d35e]">
+                            Recibo Pix:{" "}
+                          </span>
+                          {pay.pixReceiptText}{" "}
+                          {!pay.confirmedBySindico &&
+                            "— Aguardando baixa do síndico"}
+                        </p>
+                      )}
+                      {pay.pixReceiptFileUrl && (
+                        <a
+                          href={pay.pixReceiptFileUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-block text-emerald-300 underline font-semibold"
+                        >
+                          Abrir Comprovante Anexado
+                        </a>
+                      )}
                     </div>
                   )}
 
-                  {pay.status !== "pago" && (
+                  {effectiveStatus !== "pago" && (
                     <button
                       type="button"
                       onClick={() => setSelectedPayment(pay)}
@@ -283,7 +334,7 @@ export function ResidentPanel({
                 <form onSubmit={handleRegisterPixPayment} className="space-y-3">
                   <div>
                     <label className="block text-xs font-semibold text-[#c2d4c8] mb-1">
-                      Código / Comprovante do Pix (Recibo)
+                      Código / Observação do Pix
                     </label>
                     <input
                       type="text"
@@ -291,6 +342,19 @@ export function ResidentPanel({
                       onChange={(e) => setReceiptCode(e.target.value)}
                       placeholder="Cole o ID da transação ou observação"
                       className="chalk-input w-full px-3 py-2.5 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#c2d4c8] mb-1">
+                      Anexar Comprovante (Foto ou PDF)
+                    </label>
+                    <input
+                      type="file"
+                      accept="image/*,.pdf"
+                      onChange={(e) =>
+                        setReceiptFile(e.target.files?.[0] || null)
+                      }
+                      className="text-xs text-[#c2d4c8] file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-[#26533e] file:text-[#f4d35e] file:font-bold cursor-pointer"
                     />
                   </div>
                   <div className="flex gap-2">
@@ -303,9 +367,10 @@ export function ResidentPanel({
                     </button>
                     <button
                       type="submit"
-                      className="flex-1 rounded-xl bg-emerald-400 text-[#142d21] py-2.5 text-sm font-extrabold cursor-pointer"
+                      disabled={uploadingPix}
+                      className="flex-1 rounded-xl bg-emerald-400 text-[#142d21] py-2.5 text-sm font-extrabold cursor-pointer disabled:opacity-50"
                     >
-                      Registrar Pagamento
+                      {uploadingPix ? "Enviando..." : "Registrar Pagamento"}
                     </button>
                   </div>
                 </form>
@@ -384,16 +449,26 @@ export function ResidentPanel({
                 <p className="text-sm text-[#c2d4c8]">{ev.description}</p>
                 <div className="flex flex-wrap gap-2 text-xs">
                   {ev.minutesLabel && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#142d21] border border-white/10">
-                      <FileText className="w-3.5 h-3.5 text-[#f4d35e]" />
+                    <a
+                      href={ev.minutesUrl || "#"}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#142d21] border border-white/10 text-[#f4d35e] underline"
+                    >
+                      <FileText className="w-3.5 h-3.5" />
                       {ev.minutesLabel}
-                    </span>
+                    </a>
                   )}
                   {ev.audioLabel && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#142d21] border border-white/10">
-                      <Volume2 className="w-3.5 h-3.5 text-emerald-400" />
+                    <a
+                      href={ev.audioUrl || "#"}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#142d21] border border-white/10 text-emerald-300 underline"
+                    >
+                      <Volume2 className="w-3.5 h-3.5" />
                       {ev.audioLabel}
-                    </span>
+                    </a>
                   )}
                 </div>
                 <p className="text-[11px] text-[#c2d4c8]">
@@ -413,52 +488,72 @@ export function ResidentPanel({
             <h2 className="text-lg font-extrabold text-[#f4f7f2]">
               Orçamentos para Votação Online
             </h2>
-            {condoBudgets.map((b) => (
-              <div key={b.id} className="chalk-card p-4 space-y-2.5">
-                <div className="flex justify-between items-start gap-2">
-                  <div>
-                    <h3 className="font-bold text-[#f4f7f2]">{b.title}</h3>
-                    <p className="text-xs text-[#c2d4c8] mt-0.5">
-                      {b.description}
-                    </p>
+            {condoBudgets.map((b) => {
+              const autoApproved =
+                b.status === "aberto" &&
+                b.deadline < today &&
+                b.votesAgainst === 0;
+              const isClosed = b.deadline < today || b.status !== "aberto";
+
+              return (
+                <div key={b.id} className="chalk-card p-4 space-y-2.5">
+                  <div className="flex justify-between items-start gap-2">
+                    <div>
+                      <h3 className="font-bold text-[#f4f7f2]">{b.title}</h3>
+                      <p className="text-xs text-[#c2d4c8] mt-0.5">
+                        {b.description}
+                      </p>
+                      {autoApproved && (
+                        <span className="inline-block mt-1 px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[11px] font-bold">
+                          APROVADO (Prazo encerrado sem votos contrários)
+                        </span>
+                      )}
+                    </div>
+                    <span className="text-base font-extrabold text-[#f4d35e] shrink-0">
+                      R$ {b.amount.toFixed(2)}
+                    </span>
                   </div>
-                  <span className="text-base font-extrabold text-[#f4d35e] shrink-0">
-                    R$ {b.amount.toFixed(2)}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between pt-2 border-t border-white/10 text-xs">
-                  <span className="text-[#c2d4c8]">
-                    Prazo: {b.deadline} • A favor: {b.votesFor} | Contra:{" "}
-                    {b.votesAgainst}
-                  </span>
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handleVoteBudget(b.id, b.votesFor, b.votesAgainst, "for")
-                      }
-                      className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold cursor-pointer"
-                    >
-                      <ThumbsUp className="w-3.5 h-3.5" /> Aprovar
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handleVoteBudget(
-                          b.id,
-                          b.votesFor,
-                          b.votesAgainst,
-                          "against"
-                        )
-                      }
-                      className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-500/20 text-rose-300 font-bold cursor-pointer"
-                    >
-                      <ThumbsDown className="w-3.5 h-3.5" /> Contra
-                    </button>
+                  <div className="flex items-center justify-between pt-2 border-t border-white/10 text-xs">
+                    <span className="text-[#c2d4c8]">
+                      Prazo: {b.deadline} • A favor: {b.votesFor} | Contra:{" "}
+                      {b.votesAgainst}
+                    </span>
+                    {!isClosed && (
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleVoteBudget(
+                              b.id,
+                              b.votesFor,
+                              b.votesAgainst,
+                              "for"
+                            )
+                          }
+                          className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold cursor-pointer"
+                        >
+                          <ThumbsUp className="w-3.5 h-3.5" /> Aprovar
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleVoteBudget(
+                              b.id,
+                              b.votesFor,
+                              b.votesAgainst,
+                              "against"
+                            )
+                          }
+                          className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-500/20 text-rose-300 font-bold cursor-pointer"
+                        >
+                          <ThumbsDown className="w-3.5 h-3.5" /> Contra
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
 
           <div className="space-y-3">
@@ -479,11 +574,23 @@ export function ResidentPanel({
                     Data: {doc.uploadedAt}
                   </p>
                 </div>
-                {doc.amount !== undefined && (
-                  <span className="text-sm font-extrabold text-[#f4d35e] shrink-0">
-                    R$ {doc.amount.toFixed(2)}
-                  </span>
-                )}
+                <div className="text-right shrink-0 space-y-1">
+                  {doc.amount !== undefined && (
+                    <p className="text-sm font-extrabold text-[#f4d35e]">
+                      R$ {doc.amount.toFixed(2)}
+                    </p>
+                  )}
+                  {doc.fileUrl && doc.fileUrl !== "#" && (
+                    <a
+                      href={doc.fileUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-block text-xs text-emerald-300 underline"
+                    >
+                      Ver Nota
+                    </a>
+                  )}
+                </div>
               </div>
             ))}
           </div>

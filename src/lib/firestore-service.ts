@@ -27,6 +27,7 @@ import {
   CondoEvent,
   Condominium,
   PaymentRecord,
+  PlatformInvoice,
   SindicoNote,
   UserProfile,
 } from "@/types/minio";
@@ -223,6 +224,13 @@ export async function createNoteInDb(note: SindicoNote): Promise<void> {
   await setDoc(doc(db, "notes", note.id), note);
 }
 
+export async function updateNoteInDb(
+  noteId: string,
+  patch: Partial<SindicoNote>
+): Promise<void> {
+  await updateDoc(doc(db, "notes", noteId), patch);
+}
+
 export async function uploadCondoFile(
   path: string,
   file: File
@@ -248,3 +256,63 @@ export async function recordAiQuestionInDb(
     { merge: true }
   );
 }
+
+export async function saveSuperAdminPixKey(pixKey: string): Promise<void> {
+  await setDoc(
+    doc(db, "platform_config", "global"),
+    { superAdminPixKey: pixKey },
+    { merge: true }
+  );
+}
+
+export function subscribeSuperAdminPixKey(
+  onData: (pixKey: string) => void
+): Unsubscribe {
+  return onSnapshot(doc(db, "platform_config", "global"), (snap) => {
+    const data = snap.data() as { superAdminPixKey?: string } | undefined;
+    onData(data?.superAdminPixKey || "");
+  });
+}
+
+export async function createPlatformInvoiceInDb(
+  invoice: PlatformInvoice
+): Promise<void> {
+  await setDoc(doc(db, "platform_invoices", invoice.id), invoice);
+}
+
+export async function updatePlatformInvoiceInDb(
+  invoiceId: string,
+  patch: Partial<PlatformInvoice>
+): Promise<void> {
+  await updateDoc(doc(db, "platform_invoices", invoiceId), patch);
+}
+
+export interface AiUsageDoc {
+  id: string;
+  uid: string;
+  date: string;
+  count: number;
+}
+
+export function subscribeAiUsage(
+  onData: (
+    dailyByUid: Record<string, { date: string; count: number }>,
+    totalAllTime: number
+  ) => void
+): Unsubscribe {
+  const today = new Date().toISOString().slice(0, 10);
+  return onSnapshot(collection(db, "ai_usage"), (snap) => {
+    let total = 0;
+    const dailyByUid: Record<string, { date: string; count: number }> = {};
+    snap.docs.forEach((d) => {
+      const data = d.data() as { uid?: string; date?: string; count?: number };
+      const count = data.count || 0;
+      total += count;
+      if (data.uid && data.date === today) {
+        dailyByUid[data.uid] = { date: data.date, count };
+      }
+    });
+    onData(dailyByUid, total);
+  });
+}
+

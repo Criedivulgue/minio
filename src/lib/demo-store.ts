@@ -7,6 +7,7 @@ import {
   CondoEvent,
   Condominium,
   PaymentRecord,
+  PlatformInvoice,
   SindicoNote,
   UserProfile,
 } from "@/types/minio";
@@ -19,6 +20,8 @@ export interface MinioState {
   events: CondoEvent[];
   documents: CondoDocument[];
   notes: SindicoNote[];
+  platformInvoices?: PlatformInvoice[];
+  superAdminPixKey?: string;
   aiDailyUsage: Record<string, { date: string; count: number }>;
   totalAiQuestionsAllTime: number;
 }
