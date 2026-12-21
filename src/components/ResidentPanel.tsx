@@ -43,6 +43,9 @@ export function ResidentPanel({
   const [selectedPayment, setSelectedPayment] = useState<PaymentRecord | null>(
     null
   );
+  const [viewingReceipt, setViewingReceipt] = useState<PaymentRecord | null>(
+    null
+  );
   const [receiptCode, setReceiptCode] = useState("");
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
   const [uploadingPix, setUploadingPix] = useState(false);
@@ -285,7 +288,7 @@ export function ResidentPanel({
                     </div>
                   )}
 
-                  {effectiveStatus !== "pago" && (
+                  {effectiveStatus !== "pago" ? (
                     <button
                       type="button"
                       onClick={() => setSelectedPayment(pay)}
@@ -295,6 +298,15 @@ export function ResidentPanel({
                       {pay.pixReceiptText
                         ? "Atualizar Recibo Pix"
                         : "Pagar via Pix ao Síndico"}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setViewingReceipt(pay)}
+                      className="w-full flex items-center justify-center gap-2 rounded-xl bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 font-bold py-2 text-xs hover:bg-emerald-500/30 cursor-pointer"
+                    >
+                      <CheckCircle2 className="w-4 h-4" />
+                      Ver Recibo de Quitação
                     </button>
                   )}
                 </div>
@@ -374,6 +386,52 @@ export function ResidentPanel({
                     </button>
                   </div>
                 </form>
+              </div>
+            </div>
+          )}
+
+          {viewingReceipt && (
+            <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+              <div className="chalk-card w-full max-w-sm p-5 space-y-3 text-sm">
+                <div className="flex items-center gap-2 text-emerald-300 font-extrabold text-base">
+                  <CheckCircle2 className="w-5 h-5" />
+                  Recibo de Pagamento — Mínio
+                </div>
+                <div className="bg-[#142d21] p-3.5 rounded-xl border border-white/10 space-y-1.5 text-xs">
+                  <p>
+                    <strong className="text-[#f4d35e]">Condomínio:</strong> #
+                    {condo.number} — {condo.name}
+                  </p>
+                  <p>
+                    <strong className="text-[#f4d35e]">Apartamento:</strong>{" "}
+                    {viewingReceipt.apartmentNumber} ({viewingReceipt.residentName})
+                  </p>
+                  <p>
+                    <strong className="text-[#f4d35e]">Referência:</strong>{" "}
+                    {viewingReceipt.title}
+                  </p>
+                  <p>
+                    <strong className="text-[#f4d35e]">Valor Pago:</strong> R${" "}
+                    {viewingReceipt.amount.toFixed(2)}
+                  </p>
+                  <p>
+                    <strong className="text-[#f4d35e]">Baixa Confirmada:</strong>{" "}
+                    {viewingReceipt.confirmedAt || viewingReceipt.pixPaidAt || "Confirmado pelo Síndico"}
+                  </p>
+                  {viewingReceipt.pixReceiptText && (
+                    <p>
+                      <strong className="text-[#f4d35e]">ID/Recibo Pix:</strong>{" "}
+                      {viewingReceipt.pixReceiptText}
+                    </p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setViewingReceipt(null)}
+                  className="w-full rounded-xl bg-[#f4d35e] text-[#183628] font-bold py-2.5 text-sm cursor-pointer"
+                >
+                  Fechar Recibo
+                </button>
               </div>
             </div>
           )}

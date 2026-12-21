@@ -11,10 +11,13 @@ import {
   EyeOff,
   FileText,
   Home,
+  MessageCircle,
   NotebookPen,
+  Pencil,
   Plus,
   Receipt,
   Settings,
+  Share2,
   Upload,
   Volume2,
   Wallet,
@@ -95,8 +98,15 @@ export function SindicoPanel({
   const [noteContent, setNoteContent] = useState("");
   const [noteDate, setNoteDate] = useState("");
   const [copiedLetter, setCopiedLetter] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
   const [copiedAdminPix, setCopiedAdminPix] = useState(false);
   const [platformReceipt, setPlatformReceipt] = useState("");
+  const [paymentFilter, setPaymentFilter] = useState<
+    "todos" | "pendente" | "vencido" | "pago"
+  >("todos");
+  const [editingAptId, setEditingAptId] = useState<string | null>(null);
+  const [editResidentName, setEditResidentName] = useState("");
+  const [editResidentEmail, setEditResidentEmail] = useState("");
 
   const navItems: NavItem[] = [
     { id: "home", label: "Pagamentos", icon: <Home className="w-5 h-5" /> },
@@ -122,6 +132,13 @@ export function SindicoPanel({
   const currentMonthRef = today.slice(0, 7);
 
   const condoPayments = state.payments.filter((p) => p.condoId === condo.id);
+  const filteredPayments = condoPayments.filter((p) => {
+    const isOverdue = p.status !== "pago" && p.dueDate < today;
+    if (paymentFilter === "pago") return p.status === "pago";
+    if (paymentFilter === "vencido") return isOverdue;
+    if (paymentFilter === "pendente") return p.status !== "pago" && !isOverdue;
+    return true;
+  });
   const condoApts = state.apartments.filter((a) => a.condoId === condo.id);
   const condoEvents = state.events.filter((e) => e.condoId === condo.id);
   const condoNotes = state.notes.filter((n) => n.condoId === condo.id);
@@ -491,13 +508,38 @@ ${condo.sindicoName} — Síndico`;
             </p>
           )}
 
-          {condoPayments.length === 0 && (
+          {/* Filtro rápido de pagamentos */}
+          <div className="flex flex-wrap gap-2">
+            {(
+              [
+                { id: "todos", label: "Todos" },
+                { id: "pendente", label: "A vencer" },
+                { id: "vencido", label: "Vencidos" },
+                { id: "pago", label: "Pagos" },
+              ] as const
+            ).map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setPaymentFilter(f.id)}
+                className={`px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer ${
+                  paymentFilter === f.id
+                    ? "bg-[#f4d35e] text-[#183628]"
+                    : "bg-[#204634] text-[#c2d4c8] border border-white/10"
+                }`}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+
+          {filteredPayments.length === 0 && (
             <div className="chalk-card p-6 text-center text-sm text-[#c2d4c8]">
-              Nenhum pagamento registrado ainda. Clique em &quot;Gerar Mensalidades&quot; acima.
+              Nenhum pagamento encontrado neste filtro.
             </div>
           )}
 
-          {condoPayments.map((p) => {
+          {filteredPayments.map((p) => {
             const isOverdue = p.status !== "pago" && p.dueDate < today;
             return (
               <div
@@ -697,25 +739,50 @@ ${condo.sindicoName} — Síndico`;
             )}
           </form>
 
-          {/* Modelo do Ofício */}
-          <div className="chalk-card p-4 space-y-2.5">
-            <div className="flex items-center justify-between">
+          {/* Modelo do Ofício e Link Direto */}
+          <div className="chalk-card p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="font-bold text-[#f4f7f2] flex items-center gap-2">
                 <ClipboardList className="w-4 h-4 text-[#f4d35e]" />
-                Modelo de Ofício / Carta aos Moradores
+                Ofício e Link do Condomínio
               </h3>
-              <button
-                type="button"
-                onClick={() => {
-                  navigator.clipboard?.writeText(inviteLetter);
-                  setCopiedLetter(true);
-                  setTimeout(() => setCopiedLetter(false), 2000);
-                }}
-                className="flex items-center gap-1 rounded-lg bg-[#f4d35e] text-[#183628] px-3 py-1.5 text-xs font-bold cursor-pointer"
-              >
-                <Copy className="w-3.5 h-3.5" />
-                {copiedLetter ? "Copiado!" : "Copiar Ofício"}
-              </button>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(
+                      `${originUrl}/?condo=${condo.number}`
+                    );
+                    setCopiedLink(true);
+                    setTimeout(() => setCopiedLink(false), 2000);
+                  }}
+                  className="flex items-center gap-1 rounded-lg bg-[#26533e] text-[#f4d35e] px-3 py-1.5 text-xs font-bold cursor-pointer"
+                >
+                  <Share2 className="w-3.5 h-3.5" />
+                  {copiedLink ? "Link Copiado!" : "Copiar Link"}
+                </button>
+                <a
+                  href={`https://wa.me/?text=${encodeURIComponent(inviteLetter)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-1 rounded-lg bg-[#25D366] text-[#0b2617] px-3 py-1.5 text-xs font-bold"
+                >
+                  <MessageCircle className="w-3.5 h-3.5" />
+                  WhatsApp
+                </a>
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(inviteLetter);
+                    setCopiedLetter(true);
+                    setTimeout(() => setCopiedLetter(false), 2000);
+                  }}
+                  className="flex items-center gap-1 rounded-lg bg-[#f4d35e] text-[#183628] px-3 py-1.5 text-xs font-bold cursor-pointer"
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                  {copiedLetter ? "Copiado!" : "Copiar Ofício"}
+                </button>
+              </div>
             </div>
             <pre className="whitespace-pre-wrap text-xs bg-[#142d21] p-3 rounded-xl border border-white/10 text-[#c2d4c8] font-sans leading-relaxed">
               {inviteLetter}
@@ -788,31 +855,77 @@ ${condo.sindicoName} — Síndico`;
               {condoApts.map((a) => (
                 <div
                   key={a.id}
-                  className={`flex items-center justify-between p-2.5 rounded-xl bg-[#142d21] border border-white/10 text-xs ${
+                  className={`p-2.5 rounded-xl bg-[#142d21] border border-white/10 text-xs space-y-2 ${
                     a.hidden ? "opacity-50" : ""
                   }`}
                 >
-                  <div>
-                    <span className="font-bold text-[#f4d35e]">
-                      Apto {a.number}
-                    </span>{" "}
-                    • Residente: {a.residentName} (Prop: {a.ownerName})
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <span className="font-bold text-[#f4d35e]">
+                        Apto {a.number}
+                      </span>{" "}
+                      • Residente: {a.residentName} (Prop: {a.ownerName})
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingAptId(editingAptId === a.id ? null : a.id);
+                          setEditResidentName(a.residentName);
+                          setEditResidentEmail(a.residentEmail || "");
+                        }}
+                        className="flex items-center gap-1 px-2 py-1 rounded-lg bg-white/10 text-[#f4d35e] cursor-pointer"
+                      >
+                        <Pencil className="w-3 h-3" /> Editar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleHideApt(a.id, a.hidden)}
+                        className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/10 text-[#f4f7f2] cursor-pointer"
+                      >
+                        {a.hidden ? (
+                          <>
+                            <Eye className="w-3.5 h-3.5" /> Mostrar
+                          </>
+                        ) : (
+                          <>
+                            <EyeOff className="w-3.5 h-3.5" /> Esconder
+                          </>
+                        )}
+                      </button>
+                    </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => handleToggleHideApt(a.id, a.hidden)}
-                    className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/10 text-[#f4f7f2] cursor-pointer"
-                  >
-                    {a.hidden ? (
-                      <>
-                        <Eye className="w-3.5 h-3.5" /> Mostrar
-                      </>
-                    ) : (
-                      <>
-                        <EyeOff className="w-3.5 h-3.5" /> Esconder
-                      </>
-                    )}
-                  </button>
+                  {editingAptId === a.id && (
+                    <div className="flex flex-col sm:flex-row gap-2 pt-1">
+                      <input
+                        type="text"
+                        value={editResidentName}
+                        onChange={(e) => setEditResidentName(e.target.value)}
+                        placeholder="Novo residente"
+                        className="chalk-input flex-1 px-2.5 py-1.5 text-xs"
+                      />
+                      <input
+                        type="email"
+                        value={editResidentEmail}
+                        onChange={(e) => setEditResidentEmail(e.target.value)}
+                        placeholder="Novo e-mail"
+                        className="chalk-input flex-1 px-2.5 py-1.5 text-xs"
+                      />
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await updateApartmentInDb(a.id, {
+                            residentName: editResidentName.trim() || a.residentName,
+                            residentEmail: editResidentEmail.trim().toLowerCase(),
+                          });
+                          setEditingAptId(null);
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-[#f4d35e] text-[#183628] font-bold cursor-pointer"
+                      >
+                        Salvar
+                      </button>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
