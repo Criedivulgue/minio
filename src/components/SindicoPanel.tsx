@@ -32,6 +32,7 @@ import {
   buildAgreementDocumentText,
   buildOfficialDocTemplate,
   downloadTextFile,
+  OFFICIAL_DOC_OPTIONS,
 } from "@/lib/doc-templates";
 import {
   createAgreementInDb,
@@ -45,6 +46,7 @@ import {
   saveUserProfile,
   updateApartmentInDb,
   updateCondominiumInDb,
+  updateDocumentInDb,
   updateEventInDb,
   updateNoteInDb,
   updateOccurrenceInDb,
@@ -52,7 +54,12 @@ import {
   updatePlatformInvoiceInDb,
   uploadCondoFile,
 } from "@/lib/firestore-service";
-import { CondoDocument, Condominium, UserProfile } from "@/types/minio";
+import {
+  CondoDocument,
+  Condominium,
+  OfficialDocCategory,
+  UserProfile,
+} from "@/types/minio";
 
 interface SindicoPanelProps {
   user: UserProfile;
@@ -90,7 +97,7 @@ export function SindicoPanel({
 
   // Documentos oficiais
   const [docCategory, setDocCategory] =
-    useState<CondoDocument["category"]>("estatuto");
+    useState<OfficialDocCategory>("regimento_interno");
   const [docTitle, setDocTitle] = useState("");
   const [docDesc, setDocDesc] = useState("");
   const [docFile, setDocFile] = useState<File | null>(null);
@@ -289,19 +296,47 @@ ${condo.sindicoName} — Síndico`;
       `condos/${condo.id}/docs/${Date.now()}-${docFile.name}`,
       docFile
     );
-    await createDocumentInDb({
-      id: `doc-${Date.now()}`,
-      condoId: condo.id,
-      category: docCategory,
-      title: docTitle.trim(),
-      description: docDesc.trim(),
-      fileUrl: url,
-      uploadedAt: today,
-    });
+
+    const existingDoc = condoDocs.find((d) => d.category === docCategory);
+    if (existingDoc) {
+      const prevHistory = existingDoc.history || [];
+      const nextHistory = [
+        ...prevHistory,
+        {
+          version: prevHistory.length + 1,
+          date: existingDoc.updatedAt || existingDoc.uploadedAt,
+          title: existingDoc.title,
+          fileUrl: existingDoc.fileUrl,
+        },
+      ];
+      await updateDocumentInDb(existingDoc.id, {
+        title: docTitle.trim(),
+        description: docDesc.trim(),
+        fileUrl: url,
+        updatedAt: today,
+        history: nextHistory,
+      });
+      setDocMsg(
+        `Nova versão publicada (v${nextHistory.length + 1})! Versão anterior salva no histórico.`
+      );
+    } else {
+      await createDocumentInDb({
+        id: `doc-${Date.now()}`,
+        condoId: condo.id,
+        category: docCategory,
+        title: docTitle.trim(),
+        description: docDesc.trim(),
+        fileUrl: url,
+        uploadedAt: today,
+        updatedAt: today,
+        history: [],
+      });
+      setDocMsg("Documento publicado para todos os moradores!");
+    }
+
     setDocTitle("");
     setDocDesc("");
     setDocFile(null);
-    setDocMsg("Documento publicado para todos os moradores!");
   }
 
   async function handleAddApartment(e: React.FormEvent) {
@@ -857,20 +892,21 @@ ${condo.sindicoName} — Síndico`;
           >
             <h3 className="font-bold text-[#f4f7f2] flex items-center gap-2">
               <FileText className="w-4 h-4 text-[#f4d35e]" />
-              Publicar Documentos Oficiais (Estatuto, Eleição, Plantas)
+              Publicar Documentos Oficiais (Regimento, Eleição, Planta)
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <select
                 value={docCategory}
                 onChange={(e) =>
-                  setDocCategory(e.target.value as CondoDocument["category"])
+                  setDocCategory(e.target.value as OfficialDocCategory)
                 }
                 className="chalk-input px-3 py-2 text-sm"
               >
-                <option value="estatuto">Estatuto Oficial</option>
-                <option value="eleicao">Ofício de Eleição</option>
-                <option value="planta_padrao">Planta Padrão</option>
-                <option value="planta_excecao">Planta Exceção</option>
+                {OFFICIAL_DOC_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
               </select>
               <input
                 type="text"
@@ -889,7 +925,7 @@ ${condo.sindicoName} — Síndico`;
             />
             <input
               type="file"
-              accept=".pdf,image/*"
+              accept=".pdf,image/*,.txt,.doc,.docx"
               onChange={(e) => setDocFile(e.target.files?.[0] || null)}
               className="text-xs text-[#c2d4c8] file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-[#26533e] file:text-[#f4d35e] file:font-bold cursor-pointer"
             />
@@ -898,13 +934,7 @@ ${condo.sindicoName} — Síndico`;
               <button
                 type="button"
                 onClick={() => {
-                  const tpl = buildOfficialDocTemplate(
-                    docCategory as Exclude<
-                      CondoDocument["category"],
-                      "despesa_nota"
-                    >,
-                    condo
-                  );
+                  const tpl = buildOfficialDocTemplate(docCategory, condo);
                   downloadTextFile(tpl.filename, tpl.content);
                 }}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-[#26533e] text-[#f4d35e] border border-[#f4d35e]/30 font-bold px-4 py-2 text-sm cursor-pointer hover:brightness-110"
@@ -921,13 +951,29 @@ ${condo.sindicoName} — Síndico`;
             </div>
             {condoDocs.filter((d) => d.category !== "despesa_nota").length >
               0 && (
-              <p className="text-[11px] text-[#c2d4c8]">
-                Publicados:{" "}
+              <div className="pt-2 border-t border-white/10 space-y-1.5">
+                <p className="text-[11px] font-bold text-[#f4d35e]">
+                  Documentos publicados e histórico:
+                </p>
                 {condoDocs
                   .filter((d) => d.category !== "despesa_nota")
-                  .map((d) => d.title)
-                  .join(" • ")}
-              </p>
+                  .map((d) => (
+                    <div
+                      key={d.id}
+                      className="text-[11px] text-[#c2d4c8] flex items-center justify-between gap-2 bg-[#142d21] px-2.5 py-1.5 rounded-lg"
+                    >
+                      <span className="truncate font-semibold text-[#f4f7f2]">
+                        {d.title}
+                      </span>
+                      <span className="shrink-0">
+                        Última alteração: {d.updatedAt || d.uploadedAt}
+                        {d.history && d.history.length > 0
+                          ? ` (${d.history.length + 1} versões)`
+                          : ""}
+                      </span>
+                    </div>
+                  ))}
+              </div>
             )}
           </form>
 

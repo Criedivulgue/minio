@@ -222,6 +222,13 @@ export async function createDocumentInDb(document: CondoDocument): Promise<void>
   await setDoc(doc(db, "documents", document.id), document);
 }
 
+export async function updateDocumentInDb(
+  docId: string,
+  patch: Partial<CondoDocument>
+): Promise<void> {
+  await updateDoc(doc(db, "documents", docId), patch);
+}
+
 export async function createNoteInDb(note: SindicoNote): Promise<void> {
   await setDoc(doc(db, "notes", note.id), note);
 }

@@ -105,20 +105,36 @@ export interface CondoEvent {
   audioUrl?: string;
 }
 
+export type OfficialDocCategory =
+  | "estatuto"
+  | "regimento_interno"
+  | "eleicao"
+  | "convocacao_assembleia"
+  | "ata_assembleia"
+  | "procuracao"
+  | "notificacao"
+  | "autorizacao_reforma"
+  | "planta_padrao"
+  | "planta_excecao";
+
+export interface CondoDocumentHistoryEntry {
+  version: number;
+  date: string;
+  title: string;
+  fileUrl: string;
+}
+
 export interface CondoDocument {
   id: string;
   condoId: string;
-  category:
-    | "estatuto"
-    | "eleicao"
-    | "planta_padrao"
-    | "planta_excecao"
-    | "despesa_nota";
+  category: OfficialDocCategory | "despesa_nota";
   title: string;
   description?: string;
   fileUrl: string;
   amount?: number;
   uploadedAt: string;
+  updatedAt?: string;
+  history?: CondoDocumentHistoryEntry[];
 }
 
 export interface SindicoNote {

@@ -1,12 +1,36 @@
-import { CondoAgreement, CondoDocument, Condominium } from "@/types/minio";
+import {
+  CondoAgreement,
+  Condominium,
+  OfficialDocCategory,
+} from "@/types/minio";
 
-type OfficialDocCategory = Exclude<CondoDocument["category"], "despesa_nota">;
+export const OFFICIAL_DOC_OPTIONS: Array<{
+  value: OfficialDocCategory;
+  label: string;
+}> = [
+  { value: "regimento_interno", label: "Regimento Interno" },
+  { value: "eleicao", label: "Ofício de Eleição do Síndico" },
+  { value: "planta_padrao", label: "Planta Padrão dos Aptos" },
+];
+
+export const OFFICIAL_DOC_LABELS: Record<OfficialDocCategory, string> = {
+  estatuto: "Estatuto Oficial",
+  regimento_interno: "Regimento Interno",
+  eleicao: "Ofício de Eleição do Síndico",
+  convocacao_assembleia: "Edital de Convocação de Assembleia",
+  ata_assembleia: "Ata de Assembleia",
+  procuracao: "Procuração para Assembleia",
+  notificacao: "Notificação / Advertência",
+  autorizacao_reforma: "Autorização de Reforma / Mudança",
+  planta_padrao: "Planta Padrão dos Aptos",
+  planta_excecao: "Planta Exceção",
+};
 
 export function buildOfficialDocTemplate(
   category: OfficialDocCategory,
   condo: Condominium
 ): { filename: string; content: string } {
-  const header = `${condo.name.toUpperCase()} — Condomínio #${condo.number}\nSíndico(a): ${condo.sindicoName}\n`;
+  const header = `${condo.name.toUpperCase()} — Condomínio #${condo.number}\nSíndico(a): ${condo.sindicoName} (${condo.sindicoEmail})\n`;
 
   switch (category) {
     case "estatuto":
@@ -25,13 +49,36 @@ Este estatuto estabelece as regras básicas de convivência, transparência fina
 
 3. ASSEMBLEIAS E EVENTOS
 - As assembleias constituintes e ordinárias têm convocação obrigatória pelo Mínio e pelo Grupo Oficial de WhatsApp.
-- Os moradores devem sinalizar ciência da convocação no aplicativo e a presença será confirmada pelo Síndico no dia do encontro.
+- Os moradores sinalizam ciência da convocação no aplicativo e a presença é confirmada pelo Síndico no dia do encontro.
 
-4. CONVIVÊNCIA E ÁREAS COMUNS
-- Respeitar os horários de silêncio (22h às 07h).
-- Manter corredores, portões, lixeiras e áreas compartilhadas limpos e livres.
+4. DISPOSIÇÕES GERAIS
+- Casos omissos serão decididos em assembleia pela maioria dos presentes.
 
 Data e Assinatura do Síndico / Assembleia: ____/____/______
+`,
+      };
+
+    case "regimento_interno":
+      return {
+        filename: `modelo-regimento-interno-condominio-${condo.number}.txt`,
+        content: `${header}
+REGIMENTO INTERNO DE CONVIVÊNCIA
+
+1. HORÁRIO DE SILÊNCIO
+- Das 22h00 às 07h00, evitar barulhos excessivos, som alto ou obras.
+
+2. ÁREAS COMUNS E GARAGEM
+- Corredores, escadas e hall devem permanecer desobstruídos.
+- Respeitar as vagas demarcadas e a velocidade máxima de 10 km/h na área interna.
+
+3. LIXO E LIMPEZA
+- O lixo doméstico deve ser ensacado e depositado exclusivamente nas lixeiras do condomínio nos dias/horários de coleta.
+
+4. ANIMAIS DE ESTIMAÇÃO
+- Permitidos nas unidades; nas áreas comuns devem circular com guia/coleira e sob responsabilidade do tutor.
+
+Data de Aprovação: ____/____/______
+Assinatura do Síndico: ______________________________________
 `,
       };
 
@@ -52,6 +99,97 @@ Fica autorizado(a) o(a) Síndico(a) a:
 
 Assinatura do Síndico Eleito: _______________________________
 Assinatura de Testemunhas / Moradores: _____________________
+`,
+      };
+
+    case "convocacao_assembleia":
+      return {
+        filename: `modelo-convocacao-assembleia-condominio-${condo.number}.txt`,
+        content: `${header}
+EDITAL DE CONVOCAÇÃO DE ASSEMBLEIA
+
+Ficam convocados todos os proprietários e moradores do ${condo.name} (Condomínio #${condo.number}) para a Assembleia [Ordinária / Extraordinária], a realizar-se no dia ____/____/______, às ____h____, no(a) [local ou pátio do condomínio].
+
+PAUTA DO DIA:
+1. Prestação de contas do período;
+2. Votação de orçamentos / taxas extras (se houver);
+3. Assuntos gerais de interesse do condomínio.
+
+Solicitamos a todos que sinalizem ciência deste evento no aplicativo Mínio. A presença será confirmada no dia pelo Síndico.
+
+Data: ____/____/______
+${condo.sindicoName} — Síndico(a)
+`,
+      };
+
+    case "ata_assembleia":
+      return {
+        filename: `modelo-ata-assembleia-condominio-${condo.number}.txt`,
+        content: `${header}
+ATA DE ASSEMBLEIA DE CONDOMÍNIO
+
+Aos ____ dias do mês de ______________ de ______, às ____h____, reuniram-se os moradores do ${condo.name} (Condomínio #${condo.number}), sob a condução do(a) Síndico(a) ${condo.sindicoName}.
+
+DELIBERAÇÕES E DECISÕES:
+1. [Descrever o item discutido e o resultado da votação: aprovado / rejeitado];
+2. [Descrever encaminhamentos e prazos combinados].
+
+Nada mais havendo a tratar, encerrou-se a reunião às ____h____, lavrando-se a presente ata que vai assinada abaixo (com áudio arquivado no Mínio).
+
+Síndico(a): ________________________________________________
+Moradores Presentes: _______________________________________
+`,
+      };
+
+    case "procuracao":
+      return {
+        filename: `modelo-procuracao-assembleia-condominio-${condo.number}.txt`,
+        content: `${header}
+PROCURAÇÃO PARA REPRESENTAÇÃO EM ASSEMBLEIA
+
+Eu, ______________________________________________________, CPF nº _________________________, proprietário(a) / residente do Apartamento nº ________ do ${condo.name} (Condomínio #${condo.number}), nomeio e constituo como meu(minha) representante o(a) Sr.(a) ______________________________________________________, CPF nº _________________________, para me representar e votar em meu nome na Assembleia do dia ____/____/______.
+
+Local e Data: ____________________, ____/____/______
+
+Assinatura do Outorgante: __________________________________
+`,
+      };
+
+    case "notificacao":
+      return {
+        filename: `modelo-notificacao-condominio-${condo.number}.txt`,
+        content: `${header}
+NOTIFICAÇÃO / ADVERTÊNCIA DE CONVIVÊNCIA
+
+Prezado(a) Morador(a) do Apartamento nº ________:
+
+Comunicamos que em ____/____/______ foi registrado o seguinte ocorrido em desacordo com o Estatuto / Regimento Interno do ${condo.name}:
+[Descrever o ocorrido de forma objetiva e respeitosa].
+
+Solicitamos a gentileza de regularizar a situação para mantermos a boa convivência entre todos os vizinhos. Em caso de dúvidas, procure o Síndico.
+
+Data: ____/____/______
+${condo.sindicoName} — Síndico(a)
+`,
+      };
+
+    case "autorizacao_reforma":
+      return {
+        filename: `modelo-autorizacao-reforma-mudanca-${condo.number}.txt`,
+        content: `${header}
+AUTORIZAÇÃO DE REFORMA OU MUDANÇA
+
+Apartamento nº: ________
+Responsável / Morador(a): __________________________________
+Tipo: [  ] Mudança   [  ] Pequena Reforma / Reparo
+Período previsto: ____/____/______ a ____/____/______
+Horário permitido: Segunda a Sexta (08h às 17h) / Sábado (09h às 12h).
+
+Observações (não remover paredes estruturais e manter áreas comuns limpas após o serviço):
+____________________________________________________________
+
+Assinatura do Morador: _____________________________________
+Visto do Síndico: __________________________________________
 `,
       };
 

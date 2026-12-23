@@ -25,6 +25,7 @@ import { MinioState } from "@/lib/demo-store";
 import {
   buildAgreementDocumentText,
   downloadTextFile,
+  OFFICIAL_DOC_LABELS,
 } from "@/lib/doc-templates";
 import {
   createOccurrenceInDb,
@@ -38,6 +39,7 @@ import {
   BudgetProposal,
   CondoEvent,
   Condominium,
+  OfficialDocCategory,
   PaymentRecord,
   UserProfile,
 } from "@/types/minio";
@@ -903,30 +905,71 @@ export function ResidentPanel({
             Arquivos públicos do condomínio disponibilizados pelo Síndico.
           </p>
           {officialDocs.map((doc) => (
-            <div
-              key={doc.id}
-              className="chalk-card p-4 flex items-center justify-between gap-3"
-            >
-              <div className="flex items-start gap-3">
-                <FileText className="w-5 h-5 text-[#f4d35e] shrink-0 mt-0.5" />
-                <div>
-                  <h3 className="font-bold text-sm text-[#f4f7f2]">
-                    {doc.title}
-                  </h3>
-                  <p className="text-xs text-[#c2d4c8]">{doc.description}</p>
-                  <p className="text-[11px] text-[#c2d4c8] mt-1">
-                    Publicado em {doc.uploadedAt}
-                  </p>
+            <div key={doc.id} className="chalk-card p-4 space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-start gap-3">
+                  <FileText className="w-5 h-5 text-[#f4d35e] shrink-0 mt-0.5" />
+                  <div>
+                    <span className="inline-block text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#26533e] text-[#f4d35e] font-bold mb-1">
+                      {OFFICIAL_DOC_LABELS[
+                        doc.category as OfficialDocCategory
+                      ] || "Documento"}
+                    </span>
+                    <h3 className="font-bold text-sm text-[#f4f7f2]">
+                      {doc.title}
+                    </h3>
+                    {doc.description && (
+                      <p className="text-xs text-[#c2d4c8]">
+                        {doc.description}
+                      </p>
+                    )}
+                    <p className="text-[11px] text-[#f4d35e] font-semibold mt-1">
+                      Última alteração: {doc.updatedAt || doc.uploadedAt}
+                      {doc.uploadedAt &&
+                        doc.updatedAt &&
+                        doc.updatedAt !== doc.uploadedAt &&
+                        ` (1ª publicação: ${doc.uploadedAt})`}
+                    </p>
+                  </div>
                 </div>
+                <a
+                  href={doc.fileUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="shrink-0 px-3 py-1.5 rounded-lg bg-[#26533e] hover:bg-[#2f664c] text-xs font-bold text-[#f4d35e]"
+                >
+                  Abrir
+                </a>
               </div>
-              <a
-                href={doc.fileUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="shrink-0 px-3 py-1.5 rounded-lg bg-[#26533e] hover:bg-[#2f664c] text-xs font-bold text-[#f4d35e]"
-              >
-                Abrir
-              </a>
+
+              {doc.history && doc.history.length > 0 && (
+                <div className="bg-[#142d21] rounded-xl p-3 border border-white/10 space-y-1.5">
+                  <p className="text-[11px] font-bold text-[#c2d4c8]">
+                    Histórico de alterações anteriores:
+                  </p>
+                  {doc.history
+                    .slice()
+                    .reverse()
+                    .map((h) => (
+                      <div
+                        key={`${doc.id}-v${h.version}`}
+                        className="flex items-center justify-between gap-2 text-[11px] text-[#c2d4c8]"
+                      >
+                        <span className="truncate">
+                          v{h.version} • {h.title} ({h.date})
+                        </span>
+                        <a
+                          href={h.fileUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-[#f4d35e] underline shrink-0"
+                        >
+                          Ver v{h.version}
+                        </a>
+                      </div>
+                    ))}
+                </div>
+              )}
             </div>
           ))}
         </div>
