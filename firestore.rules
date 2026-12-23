@@ -63,7 +63,7 @@ service cloud.firestore {
     match /documents/{docId} {
       allow read: if belongsToCondo(resource.data.condoId);
       allow create, update: if isSindicoOf(request.resource.data.condoId);
-      allow delete: if isSuperAdmin();
+      allow delete: if false; // Documentos não podem ser excluídos, apenas versionados
     }
 
     match /notes/{noteId} {

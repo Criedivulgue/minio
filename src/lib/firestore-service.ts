@@ -145,6 +145,7 @@ export async function resolveUserProfile(
       condoId: apt.condoId,
       condoNumber: condoData?.number,
       apartmentNumber: apt.number,
+      residentType: apt.residentType || "proprietario",
     };
   }
 

@@ -582,12 +582,31 @@ export function ResidentPanel({
       )}
 
       {/* CONTA */}
-      {activeTab === "conta" && (
+      {activeTab === "conta" && (() => {
+        const myApt = state.apartments.find(
+          (a) =>
+            a.condoId === condo.id &&
+            a.number === (user.apartmentNumber || "101")
+        );
+        const rType = myApt?.residentType || user.residentType || "proprietario";
+        const isTenant = rType === "inquilino";
+        return (
         <div className="space-y-4">
           <div className="chalk-card p-5 space-y-3">
-            <h2 className="text-lg font-extrabold text-[#f4f7f2]">
-              Minha Conta
-            </h2>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-lg font-extrabold text-[#f4f7f2]">
+                Minha Conta
+              </h2>
+              <span
+                className={`px-2.5 py-1 rounded-full text-xs font-extrabold uppercase ${
+                  isTenant
+                    ? "bg-sky-500/20 text-sky-300"
+                    : "bg-emerald-500/20 text-emerald-300"
+                }`}
+              >
+                {isTenant ? "Inquilino" : "Proprietário"}
+              </span>
+            </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
               <div className="chalk-card-soft p-3">
                 <p className="text-xs text-[#c2d4c8]">Morador</p>
@@ -607,6 +626,14 @@ export function ResidentPanel({
                   #{condo.number} — {condo.name}
                 </p>
               </div>
+              {isTenant && myApt?.ownerName && (
+                <div className="chalk-card-soft p-3 sm:col-span-2">
+                  <p className="text-xs text-[#c2d4c8]">
+                    Proprietário da Unidade
+                  </p>
+                  <p className="font-bold">{myApt.ownerName}</p>
+                </div>
+              )}
             </div>
           </div>
 
@@ -679,7 +706,8 @@ export function ResidentPanel({
             </div>
           )}
         </div>
-      )}
+        );
+      })()}
 
       {/* EVENTOS */}
       {activeTab === "eventos" && (
@@ -947,27 +975,29 @@ export function ResidentPanel({
                   <p className="text-[11px] font-bold text-[#c2d4c8]">
                     Histórico de alterações anteriores:
                   </p>
-                  {doc.history
-                    .slice()
-                    .reverse()
-                    .map((h) => (
-                      <div
-                        key={`${doc.id}-v${h.version}`}
-                        className="flex items-center justify-between gap-2 text-[11px] text-[#c2d4c8]"
-                      >
-                        <span className="truncate">
-                          v{h.version} • {h.title} ({h.date})
-                        </span>
-                        <a
-                          href={h.fileUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-[#f4d35e] underline shrink-0"
+                  <div className="max-h-36 overflow-y-auto pr-1 space-y-1.5">
+                    {doc.history
+                      .slice()
+                      .reverse()
+                      .map((h) => (
+                        <div
+                          key={`${doc.id}-v${h.version}`}
+                          className="flex items-center justify-between gap-2 text-[11px] text-[#c2d4c8]"
                         >
-                          Ver v{h.version}
-                        </a>
-                      </div>
-                    ))}
+                          <span className="truncate">
+                            v{h.version} • {h.title} ({h.date})
+                          </span>
+                          <a
+                            href={h.fileUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-[#f4d35e] underline shrink-0"
+                          >
+                            Ver v{h.version}
+                          </a>
+                        </div>
+                      ))}
+                  </div>
                 </div>
               )}
             </div>

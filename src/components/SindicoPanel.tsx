@@ -78,8 +78,14 @@ export function SindicoPanel({
   const [activeTab, setActiveTab] = useState("home");
 
   const [aptNumber, setAptNumber] = useState("");
+  const [residentType, setResidentType] = useState<
+    "proprietario" | "inquilino"
+  >("proprietario");
   const [ownerName, setOwnerName] = useState("");
+  const [ownerCpf, setOwnerCpf] = useState("");
+  const [ownerPhone, setOwnerPhone] = useState("");
   const [residentName, setResidentName] = useState("");
+  const [residentCpf, setResidentCpf] = useState("");
   const [residentEmail, setResidentEmail] = useState("");
   const [residentPassword, setResidentPassword] = useState("");
   const [initDebtTitle, setInitDebtTitle] = useState("");
@@ -136,7 +142,14 @@ export function SindicoPanel({
     "todos" | "pendente" | "vencido" | "pago"
   >("todos");
   const [editingAptId, setEditingAptId] = useState<string | null>(null);
+  const [editResidentType, setEditResidentType] = useState<
+    "proprietario" | "inquilino"
+  >("proprietario");
+  const [editOwnerName, setEditOwnerName] = useState("");
+  const [editOwnerCpf, setEditOwnerCpf] = useState("");
+  const [editOwnerPhone, setEditOwnerPhone] = useState("");
   const [editResidentName, setEditResidentName] = useState("");
+  const [editResidentCpf, setEditResidentCpf] = useState("");
   const [editResidentEmail, setEditResidentEmail] = useState("");
   const [noticeText, setNoticeText] = useState(condo.noticeBoard || "");
   const [noticeSavedMsg, setNoticeSavedMsg] = useState("");
@@ -343,17 +356,32 @@ ${condo.sindicoName} — Síndico`;
   async function handleAddApartment(e: React.FormEvent) {
     e.preventDefault();
     setAptMsg("");
-    if (!aptNumber.trim() || !residentName.trim()) return;
+    const finalOwnerName = ownerName.trim() || residentName.trim();
+    const finalResidentName =
+      residentType === "proprietario"
+        ? finalOwnerName
+        : residentName.trim() || finalOwnerName;
+
+    if (!aptNumber.trim() || !finalOwnerName) {
+      setAptMsg("Informe o número do apartamento e o nome do proprietário.");
+      return;
+    }
 
     const cleanEmail = residentEmail.trim().toLowerCase();
     const aptId = `apt-${condo.id}-${aptNumber.trim()}-${Date.now()}`;
+    const finalResidentCpf =
+      residentType === "proprietario" ? ownerCpf.trim() : residentCpf.trim();
 
     await createApartmentInDb({
       id: aptId,
       condoId: condo.id,
       number: aptNumber.trim(),
-      ownerName: ownerName.trim() || residentName.trim(),
-      residentName: residentName.trim(),
+      residentType,
+      ownerName: finalOwnerName,
+      ownerCpf: ownerCpf.trim(),
+      ownerPhone: ownerPhone.trim(),
+      residentName: finalResidentName,
+      residentCpf: finalResidentCpf,
       residentEmail: cleanEmail,
       hidden: false,
     });
@@ -362,12 +390,13 @@ ${condo.sindicoName} — Síndico`;
       const uid = await provisionAuthUser(cleanEmail, residentPassword);
       await saveUserProfile({
         uid: uid || `res-${aptId}`,
-        name: residentName.trim(),
+        name: finalResidentName,
         email: cleanEmail,
         role: "residente",
         condoId: condo.id,
         condoNumber: condo.number,
         apartmentNumber: aptNumber.trim(),
+        residentType,
       });
       setAptMsg(`Apto ${aptNumber.trim()} e login do morador criados!`);
     } else {
@@ -381,7 +410,7 @@ ${condo.sindicoName} — Síndico`;
         id: `pay-init-${aptNumber.trim()}-${Date.now()}`,
         condoId: condo.id,
         apartmentNumber: aptNumber.trim(),
-        residentName: residentName.trim(),
+        residentName: finalResidentName,
         type: "pendencia_individual",
         title: initDebtTitle.trim(),
         monthRef: dueStr.slice(0, 7),
@@ -393,8 +422,12 @@ ${condo.sindicoName} — Síndico`;
     }
 
     setAptNumber("");
+    setResidentType("proprietario");
     setOwnerName("");
+    setOwnerCpf("");
+    setOwnerPhone("");
     setResidentName("");
+    setResidentCpf("");
     setResidentEmail("");
     setResidentPassword("");
     setInitDebtTitle("");
@@ -694,6 +727,10 @@ ${condo.sindicoName} — Síndico`;
 
           {filteredPayments.map((p) => {
             const isOverdue = p.status !== "pago" && p.dueDate < today;
+            const apt = condoApts.find(
+              (a) => a.number === p.apartmentNumber
+            );
+            const isTenant = apt?.residentType === "inquilino";
             return (
               <div
                 key={p.id}
@@ -707,6 +744,17 @@ ${condo.sindicoName} — Síndico`;
                     <span className="text-sm font-bold text-[#f4f7f2]">
                       {p.residentName}
                     </span>
+                    {apt && (
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${
+                          isTenant
+                            ? "bg-sky-500/20 text-sky-300"
+                            : "bg-emerald-500/20 text-emerald-300"
+                        }`}
+                      >
+                        {isTenant ? "Inquilino" : "Proprietário"}
+                      </span>
+                    )}
                     {p.type === "pendencia_individual" && (
                       <span className="px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-200 text-[10px] font-bold">
                         DÉBITO INDIVIDUAL
@@ -935,7 +983,11 @@ ${condo.sindicoName} — Síndico`;
               <button
                 type="button"
                 onClick={() => {
-                  const tpl = buildOfficialDocTemplate(docCategory, condo);
+                  const tpl = buildOfficialDocTemplate(
+                    docCategory,
+                    condo,
+                    condoApts.filter((a) => !a.hidden)
+                  );
                   downloadTextFile(tpl.filename, tpl.content);
                 }}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-[#26533e] text-[#f4d35e] border border-[#f4d35e]/30 font-bold px-4 py-2 text-sm cursor-pointer hover:brightness-110"
@@ -954,26 +1006,28 @@ ${condo.sindicoName} — Síndico`;
               0 && (
               <div className="pt-2 border-t border-white/10 space-y-1.5">
                 <p className="text-[11px] font-bold text-[#f4d35e]">
-                  Documentos publicados e histórico:
+                  Documentos publicados (histórico protegido, sem exclusão):
                 </p>
-                {condoDocs
-                  .filter((d) => d.category !== "despesa_nota")
-                  .map((d) => (
-                    <div
-                      key={d.id}
-                      className="text-[11px] text-[#c2d4c8] flex items-center justify-between gap-2 bg-[#142d21] px-2.5 py-1.5 rounded-lg"
-                    >
-                      <span className="truncate font-semibold text-[#f4f7f2]">
-                        {d.title}
-                      </span>
-                      <span className="shrink-0">
-                        Última alteração: {d.updatedAt || d.uploadedAt}
-                        {d.history && d.history.length > 0
-                          ? ` (${d.history.length + 1} versões)`
-                          : ""}
-                      </span>
-                    </div>
-                  ))}
+                <div className="max-h-36 overflow-y-auto pr-1 space-y-1.5">
+                  {condoDocs
+                    .filter((d) => d.category !== "despesa_nota")
+                    .map((d) => (
+                      <div
+                        key={d.id}
+                        className="text-[11px] text-[#c2d4c8] flex items-center justify-between gap-2 bg-[#142d21] px-2.5 py-1.5 rounded-lg"
+                      >
+                        <span className="truncate font-semibold text-[#f4f7f2]">
+                          {d.title}
+                        </span>
+                        <span className="shrink-0">
+                          Última alteração: {d.updatedAt || d.uploadedAt}
+                          {d.history && d.history.length > 0
+                            ? ` (${d.history.length + 1} versões)`
+                            : ""}
+                        </span>
+                      </div>
+                    ))}
+                </div>
               </div>
             )}
           </form>
@@ -1051,33 +1105,89 @@ ${condo.sindicoName} — Síndico`;
                 onChange={(e) => setAptNumber(e.target.value)}
                 className="chalk-input px-3 py-2 text-sm"
               />
-              <input
-                type="text"
-                placeholder="Proprietário"
-                value={ownerName}
-                onChange={(e) => setOwnerName(e.target.value)}
-                className="chalk-input px-3 py-2 text-sm"
-              />
-              <input
-                type="text"
-                placeholder="Residente"
-                value={residentName}
-                onChange={(e) => setResidentName(e.target.value)}
-                className="chalk-input px-3 py-2 text-sm"
-              />
+              <select
+                value={residentType}
+                onChange={(e) =>
+                  setResidentType(
+                    e.target.value as "proprietario" | "inquilino"
+                  )
+                }
+                className="chalk-input px-3 py-2 text-sm font-semibold"
+              >
+                <option value="proprietario">Quem mora: Proprietário</option>
+                <option value="inquilino">Quem mora: Inquilino</option>
+              </select>
+
+              <div className="sm:col-span-2 bg-[#142d21] p-3 rounded-xl border border-white/10 space-y-2">
+                <p className="text-[11px] font-bold text-emerald-300">
+                  Dados do Proprietário (sempre registrado na unidade):
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <input
+                    type="text"
+                    placeholder="Nome do Proprietário"
+                    value={ownerName}
+                    onChange={(e) => setOwnerName(e.target.value)}
+                    className="chalk-input px-2.5 py-1.5 text-xs"
+                  />
+                  <input
+                    type="text"
+                    placeholder="CPF do Proprietário"
+                    value={ownerCpf}
+                    onChange={(e) => setOwnerCpf(e.target.value)}
+                    className="chalk-input px-2.5 py-1.5 text-xs"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Telefone/WhatsApp Prop."
+                    value={ownerPhone}
+                    onChange={(e) => setOwnerPhone(e.target.value)}
+                    className="chalk-input px-2.5 py-1.5 text-xs"
+                  />
+                </div>
+              </div>
+
+              {residentType === "inquilino" && (
+                <div className="sm:col-span-2 bg-[#142d21] p-3 rounded-xl border border-sky-400/20 space-y-2">
+                  <p className="text-[11px] font-bold text-sky-300">
+                    Dados do Inquilino (quem mora e acessa o app):
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <input
+                      type="text"
+                      placeholder="Nome do Inquilino"
+                      value={residentName}
+                      onChange={(e) => setResidentName(e.target.value)}
+                      className="chalk-input px-2.5 py-1.5 text-xs"
+                    />
+                    <input
+                      type="text"
+                      placeholder="CPF do Inquilino"
+                      value={residentCpf}
+                      onChange={(e) => setResidentCpf(e.target.value)}
+                      className="chalk-input px-2.5 py-1.5 text-xs"
+                    />
+                  </div>
+                </div>
+              )}
+
               <input
                 type="email"
-                placeholder="E-mail do residente"
+                placeholder={
+                  residentType === "inquilino"
+                    ? "E-mail do Inquilino"
+                    : "E-mail do Proprietário"
+                }
                 value={residentEmail}
                 onChange={(e) => setResidentEmail(e.target.value)}
                 className="chalk-input px-3 py-2 text-sm"
               />
               <input
                 type="password"
-                placeholder="Senha inicial do residente (mín. 6)"
+                placeholder="Senha inicial de acesso (mín. 6)"
                 value={residentPassword}
                 onChange={(e) => setResidentPassword(e.target.value)}
-                className="chalk-input px-3 py-2 text-sm sm:col-span-2"
+                className="chalk-input px-3 py-2 text-sm"
               />
               <div className="sm:col-span-2 bg-[#142d21] p-3 rounded-xl border border-white/10 space-y-2">
                 <p className="text-[11px] font-bold text-[#f4d35e]">
@@ -1118,82 +1228,180 @@ ${condo.sindicoName} — Síndico`;
             </form>
 
             <div className="space-y-2 pt-2">
-              {condoApts.map((a) => (
-                <div
-                  key={a.id}
-                  className={`p-2.5 rounded-xl bg-[#142d21] border border-white/10 text-xs space-y-2 ${
-                    a.hidden ? "opacity-50" : ""
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <div>
-                      <span className="font-bold text-[#f4d35e]">
-                        Apto {a.number}
-                      </span>{" "}
-                      • Residente: {a.residentName} (Prop: {a.ownerName})
+              {condoApts.map((a) => {
+                const isTenant = a.residentType === "inquilino";
+                return (
+                  <div
+                    key={a.id}
+                    className={`p-2.5 rounded-xl bg-[#142d21] border border-white/10 text-xs space-y-2 ${
+                      a.hidden ? "opacity-50" : ""
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="space-y-0.5">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="font-bold text-[#f4d35e]">
+                            Apto {a.number}
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${
+                              isTenant
+                                ? "bg-sky-500/20 text-sky-300"
+                                : "bg-emerald-500/20 text-emerald-300"
+                            }`}
+                          >
+                            {isTenant ? "Inquilino" : "Proprietário"}
+                          </span>
+                          <span className="font-semibold text-[#f4f7f2]">
+                            {a.residentName}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-[#c2d4c8]">
+                          Prop: {a.ownerName}
+                          {a.ownerCpf ? ` • CPF: ${a.ownerCpf}` : ""}
+                          {a.ownerPhone ? ` • Tel: ${a.ownerPhone}` : ""}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingAptId(
+                              editingAptId === a.id ? null : a.id
+                            );
+                            setEditResidentType(
+                              a.residentType || "proprietario"
+                            );
+                            setEditOwnerName(a.ownerName);
+                            setEditOwnerCpf(a.ownerCpf || "");
+                            setEditOwnerPhone(a.ownerPhone || "");
+                            setEditResidentName(a.residentName);
+                            setEditResidentCpf(a.residentCpf || "");
+                            setEditResidentEmail(a.residentEmail || "");
+                          }}
+                          className="flex items-center gap-1 px-2 py-1 rounded-lg bg-white/10 text-[#f4d35e] cursor-pointer"
+                        >
+                          <Pencil className="w-3 h-3" /> Editar
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleToggleHideApt(a.id, a.hidden)}
+                          className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/10 text-[#f4f7f2] cursor-pointer"
+                        >
+                          {a.hidden ? (
+                            <>
+                              <Eye className="w-3.5 h-3.5" /> Mostrar
+                            </>
+                          ) : (
+                            <>
+                              <EyeOff className="w-3.5 h-3.5" /> Esconder
+                            </>
+                          )}
+                        </button>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditingAptId(editingAptId === a.id ? null : a.id);
-                          setEditResidentName(a.residentName);
-                          setEditResidentEmail(a.residentEmail || "");
-                        }}
-                        className="flex items-center gap-1 px-2 py-1 rounded-lg bg-white/10 text-[#f4d35e] cursor-pointer"
-                      >
-                        <Pencil className="w-3 h-3" /> Editar
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleToggleHideApt(a.id, a.hidden)}
-                        className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/10 text-[#f4f7f2] cursor-pointer"
-                      >
-                        {a.hidden ? (
+                    {editingAptId === a.id && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-white/10">
+                        <select
+                          value={editResidentType}
+                          onChange={(e) =>
+                            setEditResidentType(
+                              e.target.value as "proprietario" | "inquilino"
+                            )
+                          }
+                          className="chalk-input px-2.5 py-1.5 text-xs sm:col-span-2"
+                        >
+                          <option value="proprietario">
+                            Quem mora: Proprietário
+                          </option>
+                          <option value="inquilino">
+                            Quem mora: Inquilino
+                          </option>
+                        </select>
+                        <input
+                          type="text"
+                          value={editOwnerName}
+                          onChange={(e) => setEditOwnerName(e.target.value)}
+                          placeholder="Proprietário"
+                          className="chalk-input px-2.5 py-1.5 text-xs"
+                        />
+                        <input
+                          type="text"
+                          value={editOwnerCpf}
+                          onChange={(e) => setEditOwnerCpf(e.target.value)}
+                          placeholder="CPF Proprietário"
+                          className="chalk-input px-2.5 py-1.5 text-xs"
+                        />
+                        <input
+                          type="text"
+                          value={editOwnerPhone}
+                          onChange={(e) => setEditOwnerPhone(e.target.value)}
+                          placeholder="Tel. Proprietário"
+                          className="chalk-input px-2.5 py-1.5 text-xs"
+                        />
+                        {editResidentType === "inquilino" && (
                           <>
-                            <Eye className="w-3.5 h-3.5" /> Mostrar
-                          </>
-                        ) : (
-                          <>
-                            <EyeOff className="w-3.5 h-3.5" /> Esconder
+                            <input
+                              type="text"
+                              value={editResidentName}
+                              onChange={(e) =>
+                                setEditResidentName(e.target.value)
+                              }
+                              placeholder="Nome Inquilino"
+                              className="chalk-input px-2.5 py-1.5 text-xs"
+                            />
+                            <input
+                              type="text"
+                              value={editResidentCpf}
+                              onChange={(e) =>
+                                setEditResidentCpf(e.target.value)
+                              }
+                              placeholder="CPF Inquilino"
+                              className="chalk-input px-2.5 py-1.5 text-xs"
+                            />
                           </>
                         )}
-                      </button>
-                    </div>
+                        <input
+                          type="email"
+                          value={editResidentEmail}
+                          onChange={(e) => setEditResidentEmail(e.target.value)}
+                          placeholder="E-mail de acesso"
+                          className="chalk-input px-2.5 py-1.5 text-xs"
+                        />
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const finalOwner =
+                              editOwnerName.trim() || a.ownerName;
+                            const finalResident =
+                              editResidentType === "proprietario"
+                                ? finalOwner
+                                : editResidentName.trim() || a.residentName;
+                            await updateApartmentInDb(a.id, {
+                              residentType: editResidentType,
+                              ownerName: finalOwner,
+                              ownerCpf: editOwnerCpf.trim(),
+                              ownerPhone: editOwnerPhone.trim(),
+                              residentName: finalResident,
+                              residentCpf:
+                                editResidentType === "proprietario"
+                                  ? editOwnerCpf.trim()
+                                  : editResidentCpf.trim(),
+                              residentEmail: editResidentEmail
+                                .trim()
+                                .toLowerCase(),
+                            });
+                            setEditingAptId(null);
+                          }}
+                          className="px-3 py-1.5 rounded-lg bg-[#f4d35e] text-[#183628] font-bold cursor-pointer sm:col-span-2"
+                        >
+                          Salvar Alterações
+                        </button>
+                      </div>
+                    )}
                   </div>
-                  {editingAptId === a.id && (
-                    <div className="flex flex-col sm:flex-row gap-2 pt-1">
-                      <input
-                        type="text"
-                        value={editResidentName}
-                        onChange={(e) => setEditResidentName(e.target.value)}
-                        placeholder="Novo residente"
-                        className="chalk-input flex-1 px-2.5 py-1.5 text-xs"
-                      />
-                      <input
-                        type="email"
-                        value={editResidentEmail}
-                        onChange={(e) => setEditResidentEmail(e.target.value)}
-                        placeholder="Novo e-mail"
-                        className="chalk-input flex-1 px-2.5 py-1.5 text-xs"
-                      />
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          await updateApartmentInDb(a.id, {
-                            residentName: editResidentName.trim() || a.residentName,
-                            residentEmail: editResidentEmail.trim().toLowerCase(),
-                          });
-                          setEditingAptId(null);
-                        }}
-                        className="px-3 py-1.5 rounded-lg bg-[#f4d35e] text-[#183628] font-bold cursor-pointer"
-                      >
-                        Salvar
-                      </button>
-                    </div>
-                  )}
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </div>

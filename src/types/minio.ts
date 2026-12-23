@@ -16,6 +16,7 @@ export interface UserProfile {
   condoId?: string;
   condoNumber?: string;
   apartmentNumber?: string;
+  residentType?: "proprietario" | "inquilino";
 }
 
 export interface Condominium {
@@ -45,8 +46,12 @@ export interface Apartment {
   id: string;
   condoId: string;
   number: string;
+  residentType?: "proprietario" | "inquilino";
   ownerName: string;
+  ownerCpf?: string;
+  ownerPhone?: string;
   residentName: string;
+  residentCpf?: string;
   residentEmail: string;
   hidden: boolean; // Regra: síndico pode adicionar ou esconder, nunca deletar
 }

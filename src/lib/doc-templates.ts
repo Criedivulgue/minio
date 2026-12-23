@@ -1,4 +1,5 @@
 import {
+  Apartment,
   CondoAgreement,
   Condominium,
   OfficialDocCategory,
@@ -28,7 +29,8 @@ export const OFFICIAL_DOC_LABELS: Record<OfficialDocCategory, string> = {
 
 export function buildOfficialDocTemplate(
   category: OfficialDocCategory,
-  condo: Condominium
+  condo: Condominium,
+  apartments: Apartment[] = []
 ): { filename: string; content: string } {
   const header = `${condo.name.toUpperCase()} — Condomínio #${condo.number}\nSíndico(a): ${condo.sindicoName} (${condo.sindicoEmail})\n`;
 
@@ -82,25 +84,52 @@ Assinatura do Síndico: ______________________________________
 `,
       };
 
-    case "eleicao":
+    case "eleicao": {
+      const sortedApts = [...apartments].sort((a, b) =>
+        a.number.localeCompare(b.number, undefined, { numeric: true })
+      );
+      const aptLines =
+        sortedApts.length > 0
+          ? sortedApts
+              .map((apt, idx) => {
+                const isTenant = apt.residentType === "inquilino";
+                const ownerInfo = `Proprietário: ${apt.ownerName}${
+                  apt.ownerCpf ? ` | CPF: ${apt.ownerCpf}` : " | CPF: _________________"
+                }${apt.ownerPhone ? ` | Tel: ${apt.ownerPhone}` : ""}`;
+                const residentInfo = isTenant
+                  ? `\n   Morador (INQUILINO): ${apt.residentName}${
+                      apt.residentCpf
+                        ? ` | CPF: ${apt.residentCpf}`
+                        : " | CPF: _________________"
+                    }`
+                  : ` [PROPRIETÁRIO MORADOR]`;
+                return `${String(idx + 1).padStart(2, "0")}. Apto ${apt.number} — ${ownerInfo}${residentInfo}\n   Assinatura: _________________________________________________`;
+              })
+              .join("\n\n")
+          : `01. Apto ____ — Proprietário: ______________________ | CPF: _______________\n   Assinatura: _________________________________________________`;
+
       return {
-        filename: `modelo-oficio-eleicao-condominio-${condo.number}.txt`,
+        filename: `termo-eleicao-sindico-condominio-${condo.number}.txt`,
         content: `${header}
-OFÍCIO / ATA DE ELEIÇÃO DE SÍNDICO
+TERMO DE ELEIÇÃO E CONSTITUIÇÃO DO SÍNDICO (COM LISTA DE ASSINATURAS)
 
 Aos moradores e proprietários do ${condo.name} (Condomínio #${condo.number}):
 
-Comunicamos que, em assembleia realizada na data ____/____/______, foi eleito(a) para exercer a função de Síndico(a) o(a) Sr.(a) ${condo.sindicoName}, e-mail ${condo.sindicoEmail}, para o mandato de ____/____/______ a ____/____/______.
+Declaramos que, em assembleia realizada na data ____/____/______, foi eleito(a) e constituído(a) como Síndico(a) o(a) Sr.(a) ${condo.sindicoName} (${condo.sindicoEmail}), para o mandato de ____/____/______ a ____/____/______.
 
-Fica autorizado(a) o(a) Síndico(a) a:
+Fica o(a) Síndico(a) autorizado(a) a:
 - Administrar o aplicativo Mínio e o Grupo Oficial no WhatsApp;
 - Receber as taxas condominiais via chave Pix (${condo.pixKey || "a definir"}) e prestar contas mensalmente com notas e recibos no aplicativo;
-- Convocar reuniões e registrar atas e áudios dos encontros.
+- Convocar assembleias e registrar atas e áudios dos encontros.
 
-Assinatura do Síndico Eleito: _______________________________
-Assinatura de Testemunhas / Moradores: _____________________
+LISTA DE UNIDADES E ASSINATURAS DE CONSTITUIÇÃO:
+${aptLines}
+
+Síndico(a) Eleito(a): ${condo.sindicoName}
+Assinatura do Síndico(a): _______________________________________
 `,
       };
+    }
 
     case "convocacao_assembleia":
       return {
