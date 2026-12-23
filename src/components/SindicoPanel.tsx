@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   ClipboardList,
   Copy,
+  Download,
   Eye,
   EyeOff,
   FileText,
@@ -24,6 +25,10 @@ import {
 } from "lucide-react";
 import { InstagramShell, NavItem } from "@/components/InstagramShell";
 import { MinioState } from "@/lib/demo-store";
+import {
+  buildOfficialDocTemplate,
+  downloadTextFile,
+} from "@/lib/doc-templates";
 import {
   createApartmentInDb,
   createBudgetInDb,
@@ -143,6 +148,7 @@ export function SindicoPanel({
   const condoEvents = state.events.filter((e) => e.condoId === condo.id);
   const condoNotes = state.notes.filter((n) => n.condoId === condo.id);
   const condoDocs = state.documents.filter((d) => d.condoId === condo.id);
+  const condoBudgets = state.budgets.filter((b) => b.condoId === condo.id);
   const myPlatformInvoices = (state.platformInvoices || []).filter(
     (inv) => inv.condoId === condo.id
   );
@@ -216,29 +222,6 @@ ${condo.sindicoName} — Síndico`;
           title: `Condomínio ${currentMonthRef}`,
           monthRef: currentMonthRef,
           amount: condo.monthlyFee,
-          dueDate: dueDateStr,
-          status: dueDateStr < today ? "vencido" : "a_vencer",
-          confirmedBySindico: false,
-        });
-        createdCount++;
-      }
-
-      const hasAppFee = condoPayments.some(
-        (p) =>
-          p.apartmentNumber === apt.number &&
-          p.monthRef === currentMonthRef &&
-          p.type === "taxa_app"
-      );
-      if (!hasAppFee && condo.appFeePerApt > 0) {
-        await createPaymentInDb({
-          id: `pay-app-${currentMonthRef}-${apt.number}-${Date.now() + 1}`,
-          condoId: condo.id,
-          apartmentNumber: apt.number,
-          residentName: apt.residentName,
-          type: "taxa_app",
-          title: `Taxa App Mínio ${currentMonthRef}`,
-          monthRef: currentMonthRef,
-          amount: condo.appFeePerApt,
           dueDate: dueDateStr,
           status: dueDateStr < today ? "vencido" : "a_vencer",
           confirmedBySindico: false,
@@ -454,6 +437,18 @@ ${condo.sindicoName} — Síndico`;
         audioUrl: url,
       });
     }
+  }
+
+  async function handleToggleSindicoPresence(
+    eventId: string,
+    attendees: string[],
+    label: string
+  ) {
+    const exists = attendees.includes(label);
+    const updated = exists
+      ? attendees.filter((a) => a !== label)
+      : [...attendees, label];
+    await updateEventInDb(eventId, { attendees: updated });
   }
 
   async function handleAddNote(e: React.FormEvent) {
@@ -721,12 +716,31 @@ ${condo.sindicoName} — Síndico`;
               className="text-xs text-[#c2d4c8] file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-[#26533e] file:text-[#f4d35e] file:font-bold cursor-pointer"
             />
             {docMsg && <p className="text-xs text-[#f4d35e]">{docMsg}</p>}
-            <button
-              type="submit"
-              className="rounded-xl bg-[#f4d35e] text-[#183628] font-bold px-4 py-2 text-sm cursor-pointer"
-            >
-              Publicar Documento
-            </button>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const tpl = buildOfficialDocTemplate(
+                    docCategory as Exclude<
+                      CondoDocument["category"],
+                      "despesa_nota"
+                    >,
+                    condo
+                  );
+                  downloadTextFile(tpl.filename, tpl.content);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#26533e] text-[#f4d35e] border border-[#f4d35e]/30 font-bold px-4 py-2 text-sm cursor-pointer hover:brightness-110"
+              >
+                <Download className="w-4 h-4" />
+                Baixar Modelo
+              </button>
+              <button
+                type="submit"
+                className="rounded-xl bg-[#f4d35e] text-[#183628] font-bold px-4 py-2 text-sm cursor-pointer"
+              >
+                Publicar Documento
+              </button>
+            </div>
             {condoDocs.filter((d) => d.category !== "despesa_nota").length >
               0 && (
               <p className="text-[11px] text-[#c2d4c8]">
@@ -1005,6 +1019,49 @@ ${condo.sindicoName} — Síndico`;
             </button>
           </form>
 
+          {condoBudgets.length > 0 && (
+            <div className="chalk-card p-4 space-y-2.5">
+              <h3 className="text-sm font-extrabold text-[#f4d35e]">
+                Orçamentos Publicados (Placar em Tempo Real)
+              </h3>
+              <div className="space-y-2">
+                {condoBudgets.map((b) => {
+                  const autoApproved =
+                    b.status === "aberto" &&
+                    b.deadline < today &&
+                    b.votesAgainst === 0;
+                  return (
+                    <div
+                      key={b.id}
+                      className="chalk-card-soft p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                    >
+                      <div>
+                        <p className="font-bold text-[#f4f7f2]">
+                          {b.title} — R$ {b.amount.toFixed(2)}
+                        </p>
+                        <p className="text-[#c2d4c8]">
+                          Prazo: {b.deadline} • A favor: {b.votesFor} | Contra:{" "}
+                          {b.votesAgainst}
+                        </p>
+                      </div>
+                      <span
+                        className={`px-2.5 py-1 rounded-full font-bold self-start sm:self-center ${
+                          autoApproved || b.status === "aprovado"
+                            ? "bg-emerald-500/20 text-emerald-300"
+                            : "bg-[#26533e] text-[#f4d35e]"
+                        }`}
+                      >
+                        {autoApproved || b.status === "aprovado"
+                          ? "Aprovado"
+                          : "Em votação"}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           <form onSubmit={handleAddExpense} className="chalk-card p-4 space-y-3">
             <h2 className="text-base font-extrabold text-[#f4f7f2] flex items-center gap-2">
               <Receipt className="w-4 h-4 text-[#f4d35e]" />
@@ -1180,45 +1237,156 @@ ${condo.sindicoName} — Síndico`;
             </button>
           </form>
 
-          {condoEvents.map((ev) => (
-            <div key={ev.id} className="chalk-card p-4 space-y-2.5">
-              <div className="flex justify-between items-center">
-                <h3 className="font-bold text-sm text-[#f4f7f2]">{ev.title}</h3>
-                <span className="text-xs text-[#f4d35e]">{ev.date}</span>
+          {condoEvents.map((ev) => {
+            const acks = ev.acknowledgedBy || [];
+            const activeApts = condoApts.filter((a) => !a.hidden);
+
+            return (
+              <div key={ev.id} className="chalk-card p-4 space-y-3">
+                <div className="flex justify-between items-center">
+                  <h3 className="font-bold text-sm text-[#f4f7f2]">
+                    {ev.title}
+                  </h3>
+                  <span className="text-xs text-[#f4d35e]">{ev.date}</span>
+                </div>
+                <p className="text-xs text-[#c2d4c8]">
+                  Sinalizações de ciência: {acks.length} • Presenças
+                  confirmadas no dia: {ev.attendees.length}
+                </p>
+
+                {/* Lista de Sinalizações de Ciência + Confirmação de Presença */}
+                <div className="bg-[#142d21] rounded-xl p-3 border border-white/10 space-y-2">
+                  <p className="text-[11px] font-bold text-[#f4d35e]">
+                    Sinalizações de Ciência e Lista de Presença (Síndico
+                    confirma no dia):
+                  </p>
+                  {acks.length === 0 && activeApts.length === 0 && (
+                    <p className="text-xs text-[#c2d4c8]">
+                      Nenhuma sinalização de ciência recebida ainda.
+                    </p>
+                  )}
+
+                  <div className="space-y-1.5">
+                    {acks.map((ack) => {
+                      const label = `Apt ${ack.apartmentNumber} - ${ack.name}`;
+                      const present = ev.attendees.includes(label);
+                      return (
+                        <div
+                          key={ack.uid}
+                          className="flex items-center justify-between gap-2 text-xs bg-[#204634]/70 px-2.5 py-1.5 rounded-lg"
+                        >
+                          <div>
+                            <span className="font-bold text-[#f4f7f2]">
+                              Apto {ack.apartmentNumber} — {ack.name}
+                            </span>
+                            <span className="block text-[10px] text-[#c2d4c8]">
+                              Ciência em {ack.at}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleToggleSindicoPresence(
+                                ev.id,
+                                ev.attendees,
+                                label
+                              )
+                            }
+                            className={`px-2.5 py-1 rounded-lg font-bold cursor-pointer shrink-0 ${
+                              present
+                                ? "bg-emerald-400 text-[#142d21]"
+                                : "bg-white/10 text-[#f4d35e]"
+                            }`}
+                          >
+                            {present
+                              ? "Presença Confirmada"
+                              : "Confirmar Presença"}
+                          </button>
+                        </div>
+                      );
+                    })}
+
+                    {activeApts
+                      .filter(
+                        (a) =>
+                          !acks.some(
+                            (ack) => ack.apartmentNumber === a.number
+                          )
+                      )
+                      .map((a) => {
+                        const label = `Apt ${a.number} - ${a.residentName}`;
+                        const present = ev.attendees.includes(label);
+                        return (
+                          <div
+                            key={a.id}
+                            className="flex items-center justify-between gap-2 text-xs bg-white/5 px-2.5 py-1.5 rounded-lg"
+                          >
+                            <div>
+                              <span className="font-semibold text-[#c2d4c8]">
+                                Apto {a.number} — {a.residentName}
+                              </span>
+                              <span className="block text-[10px] text-[#c2d4c8]/70">
+                                Sem sinalização prévia de ciência
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleToggleSindicoPresence(
+                                  ev.id,
+                                  ev.attendees,
+                                  label
+                                )
+                              }
+                              className={`px-2.5 py-1 rounded-lg font-bold cursor-pointer shrink-0 ${
+                                present
+                                  ? "bg-emerald-400 text-[#142d21]"
+                                  : "bg-white/10 text-[#c2d4c8]"
+                              }`}
+                            >
+                              {present
+                                ? "Presença Confirmada"
+                                : "Confirmar Presença"}
+                            </button>
+                          </div>
+                        );
+                      })}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-2 pt-1">
+                  <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#26533e] text-xs font-bold text-[#f4d35e] cursor-pointer">
+                    <Upload className="w-3.5 h-3.5" />
+                    {ev.minutesLabel ? `Ata: ${ev.minutesLabel}` : "Anexar Ata"}
+                    <input
+                      type="file"
+                      accept=".pdf,image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (f) handleEventAttachment(ev.id, "minutes", f);
+                      }}
+                    />
+                  </label>
+                  <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#26533e] text-xs font-bold text-emerald-300 cursor-pointer">
+                    <Volume2 className="w-3.5 h-3.5" />
+                    {ev.audioLabel
+                      ? `Áudio: ${ev.audioLabel}`
+                      : "Anexar Áudio"}
+                    <input
+                      type="file"
+                      accept="audio/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (f) handleEventAttachment(ev.id, "audio", f);
+                      }}
+                    />
+                  </label>
+                </div>
               </div>
-              <p className="text-xs text-[#c2d4c8]">
-                Participação registrada: {ev.attendees.length} morador(es)
-              </p>
-              <div className="flex flex-wrap gap-2 pt-1">
-                <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#26533e] text-xs font-bold text-[#f4d35e] cursor-pointer">
-                  <Upload className="w-3.5 h-3.5" />
-                  {ev.minutesLabel ? `Ata: ${ev.minutesLabel}` : "Anexar Ata"}
-                  <input
-                    type="file"
-                    accept=".pdf,image/*"
-                    className="hidden"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      if (f) handleEventAttachment(ev.id, "minutes", f);
-                    }}
-                  />
-                </label>
-                <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#26533e] text-xs font-bold text-emerald-300 cursor-pointer">
-                  <Volume2 className="w-3.5 h-3.5" />
-                  {ev.audioLabel ? `Áudio: ${ev.audioLabel}` : "Anexar Áudio"}
-                  <input
-                    type="file"
-                    accept="audio/*"
-                    className="hidden"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      if (f) handleEventAttachment(ev.id, "audio", f);
-                    }}
-                  />
-                </label>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 

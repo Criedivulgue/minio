@@ -1,36 +1,11 @@
-O que JÁ está funcionando de verdade (conectado ao Firebase)
-Login Real (E-mail e Senha): Autenticação via Firebase Auth, sessão persistente e bloqueio automático quando o Super Admin desativa o condomínio.
-Identidade na Entrada: URL /?condo=XXXX já puxa do Firestore a foto, o nome do condomínio e o atalho para o Grupo do WhatsApp.
-Super Admin (criedivulguee@gmail.com):
-Cria condomínio + conta inicial do Síndico (no Firestore e no Auth, sem deslogar você).
-Ativa/desativa o app por condomínio em tempo real.
-Edita valores por apartamento (R$ 6,50 / R$ 2,50) e ciclo mensal/anual.
-Síndico:
-Dá baixa manual nos pagamentos Pix na Home.
-Em Config, salva chave Pix, link do WhatsApp, valor mensal, dia de vencimento, sobe a foto do condomínio (Storage), copia o Ofício/Carta e cadastra apartamentos com login do morador (apenas adicionar/esconder, sem deletar).
-Lança Taxas Extras para todos os apartamentos ativos, abre Orçamentos para votação, cria Eventos/Assembleias e salva Planos/Metas.
-Residente:
-Vê o semáforo de pagamentos (Verde/Amarelo/Vermelho), copia a chave Pix do síndico e registra o código/texto do comprovante.
-Confirma presença em eventos e vota em orçamentos em tempo real.
-Limite diário da IA: Registra até 3 perguntas/dia por usuário no Firestore (ai_usage).
-O que AINDA FALTA para ficar 100% funcional
-Uploads que ainda não têm tela/botão no Síndico:
-O painel do Residente já está pronto para exibir Estatuto, Ofício de Eleição, Plantas, Despesas/Notas Fiscais, Atas e Áudios das reuniões, mas ainda falta criar os formulários de upload desses arquivos no painel do Síndico.
-Geração das mensalidades e virada automática de status:
-Falta um botão no Síndico para gerar a mensalidade do mês (Condomínio + Taxa do App) para todos os apartamentos ativos.
-Falta a regra que muda automaticamente de "A vencer" (amarelo) para "Vencido" (vermelho) quando passa da data de vencimento.
-Regra automática de aprovação de Orçamentos:
-Falta verificar o prazo (deadline) para mudar automaticamente o orçamento para "aprovado" caso não haja quórum nem votos contrários.
-Comprovante de Pix em imagem/PDF:
-Hoje o morador informa o código/texto do Pix; falta permitir anexar a foto/PDF do comprovante no Storage.
-IA Real + Contador Global no Admin:
-A IA flutuante hoje responde com regras locais (palavras-chave), sem chamar ainda uma API como a do Gemini.
-O contador total de perguntas no painel Super Admin ainda não lê o histórico consolidado da coleção ai_usage ao abrir a página.
-Segurança e Recuperação de Acesso:
-Publicar Regras de Segurança (firestore.rules e storage.rules) para sair do modo de teste e isolar cada condomínio.
-Adicionar "Esqueci minha senha" na tela de login.
-Permitir marcar como concluída/editar uma anotação na aba Planos do Síndico.
+# Status de Implementação — Mínio
 
-Como o SUPER ADMI RECEBE ? TALVEZ PRECISE UM CAMPO PRA RECEBER O PIX E HISTORICO DE PAGAMENTO... TAMBEM VOTAO PARA COLOCAR EM MANUTENÇAO COM AVISO... CASO NAO HAJA PAGAMENTO....
+## Concluído e em Produção
+- **Login & Acesso:** E-mail e senha (sem login Google), recuperação de senha (`Esqueci minha senha`), identidade visual do condomínio na entrada (`/?condo=XXXX`), bloqueio de condomínio desativado e tela de **Modo Manutenção** com aviso personalizado.
+- **Super Admin (`criedivulguee@gmail.com`):** Criação de condomínio + conta do síndico, ativar/desativar, modo manutenção, chave Pix própria, configuração de preços (R\$ 6,50 / R\$ 2,50, mensal/anual), geração/baixa de faturas (`platform_invoices`) e acompanhamento real de uso da IA.
+- **Síndico:** Geração de mensalidades do mês (`condominio` + `taxa_app`), filtro rápido de pagamentos, baixa manual de Pix, upload de foto de capa, upload de documentos oficiais (Estatuto, Eleição, Plantas), lançamento de taxas extras/orçamentos/despesas com nota fiscal, criação de eventos com upload de ata e áudio, metas/planos com conclusão, edição de residente no apartamento (sem deletar) e atalhos de Copiar Link / WhatsApp / Ofício + pagamento da assinatura ao Super Admin.
+- **Residente:** Semáforo automático (Pago / A vencer / Vencido), cópia do Pix do síndico, envio de comprovante Pix em texto ou foto/PDF, recibo de quitação, confirmação de presença em eventos, leitura de atas/áudios/notas/documentos e votação online com aprovação automática após prazo sem votos contrários.
+- **IA e Segurança:** Endpoint `/api/ai` + limite de 3 perguntas/dia em `ai_usage`, além de `firestore.rules` e `storage.rules` implantados no projeto `cminio`.
 
-E ENTÃO PARAR... REVISAR TUDO E VER SE FALTA ALGO LÓGICO QUE ESQUECEMOS? ALGUMA FERRAMETNA ÚTIL? UM BOTAO, UM LINK, OU QUALQUER COISA QUE ESQUECEMOS E QUE TORNARÁ A APP MELHOR...
+## Melhorias Opcionais Futuras
+- Configurar `GEMINI_API_KEY` nas variáveis de ambiente do **Firebase App Hosting** caso deseje respostas generativas externas do Gemini na rota `/api/ai` (atualmente já responde com fallback inteligente usando os dados do condomínio).

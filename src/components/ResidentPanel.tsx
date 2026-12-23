@@ -24,7 +24,13 @@ import {
   updatePaymentInDb,
   uploadCondoFile,
 } from "@/lib/firestore-service";
-import { Condominium, PaymentRecord, UserProfile } from "@/types/minio";
+import {
+  BudgetProposal,
+  CondoEvent,
+  Condominium,
+  PaymentRecord,
+  UserProfile,
+} from "@/types/minio";
 
 interface ResidentPanelProps {
   user: UserProfile;
@@ -76,6 +82,7 @@ export function ResidentPanel({
   const myPayments = state.payments.filter(
     (p) =>
       p.condoId === condo.id &&
+      p.type !== "taxa_app" &&
       p.apartmentNumber === (user.apartmentNumber || "101")
   );
   const condoEvents = state.events.filter((e) => e.condoId === condo.id);
@@ -131,27 +138,36 @@ export function ResidentPanel({
     }
   }
 
-  async function handleToggleAttendance(
-    eventId: string,
-    attendees: string[]
-  ) {
-    const label = `Apt ${user.apartmentNumber || "101"} - ${user.name}`;
-    const exists = attendees.includes(label);
+  async function handleToggleAcknowledgement(ev: CondoEvent) {
+    const current = ev.acknowledgedBy || [];
+    const exists = current.some((a) => a.uid === user.uid);
     const updated = exists
-      ? attendees.filter((a) => a !== label)
-      : [...attendees, label];
-    await updateEventInDb(eventId, { attendees: updated });
+      ? current.filter((a) => a.uid !== user.uid)
+      : [
+          ...current,
+          {
+            uid: user.uid,
+            name: user.name,
+            apartmentNumber: user.apartmentNumber || "101",
+            at: new Date().toLocaleString("pt-BR"),
+          },
+        ];
+    await updateEventInDb(ev.id, { acknowledgedBy: updated });
   }
 
   async function handleVoteBudget(
-    budgetId: string,
-    votesFor: number,
-    votesAgainst: number,
+    budget: BudgetProposal,
     vote: "for" | "against"
   ) {
-    await updateBudgetInDb(budgetId, {
-      votesFor: vote === "for" ? votesFor + 1 : votesFor,
-      votesAgainst: vote === "against" ? votesAgainst + 1 : votesAgainst,
+    const voterKey = user.uid;
+    const currentVotes = budget.votedBy || {};
+    if (currentVotes[voterKey]) return;
+
+    await updateBudgetInDb(budget.id, {
+      votesFor: vote === "for" ? budget.votesFor + 1 : budget.votesFor,
+      votesAgainst:
+        vote === "against" ? budget.votesAgainst + 1 : budget.votesAgainst,
+      votedBy: { ...currentVotes, [voterKey]: vote },
     });
   }
 
@@ -476,8 +492,12 @@ export function ResidentPanel({
             Eventos e Assembleias
           </h2>
           {condoEvents.map((ev) => {
-            const label = `Apt ${user.apartmentNumber || "101"} - ${user.name}`;
-            const confirmed = ev.attendees.includes(label);
+            const aptNum = user.apartmentNumber || "101";
+            const label = `Apt ${aptNum} - ${user.name}`;
+            const acks = ev.acknowledgedBy || [];
+            const hasAcknowledged = acks.some((a) => a.uid === user.uid);
+            const presenceConfirmed = ev.attendees.includes(label);
+
             return (
               <div key={ev.id} className="chalk-card p-4 space-y-3">
                 <div className="flex items-start justify-between gap-2">
@@ -492,18 +512,43 @@ export function ResidentPanel({
                     </h3>
                     <p className="text-xs text-[#f4d35e]">{ev.date}</p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => handleToggleAttendance(ev.id, ev.attendees)}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${
-                      confirmed
-                        ? "bg-emerald-400 text-[#142d21]"
-                        : "bg-[#f4d35e] text-[#183628]"
-                    }`}
-                  >
-                    {confirmed ? "Presença Confirmada" : "Confirmar Presença"}
-                  </button>
+
+                  {presenceConfirmed ? (
+                    <span className="px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-400/20 text-emerald-300 border border-emerald-400/30 shrink-0">
+                      Presença Confirmada
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => handleToggleAcknowledgement(ev)}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer shrink-0 ${
+                        hasAcknowledged
+                          ? "bg-emerald-400 text-[#142d21]"
+                          : "bg-[#f4d35e] text-[#183628]"
+                      }`}
+                    >
+                      {hasAcknowledged ? "Ciência Sinalizada" : "Sinalizar Ciência"}
+                    </button>
+                  )}
                 </div>
+
+                <div className="text-[11px] font-semibold">
+                  Status:{" "}
+                  {presenceConfirmed ? (
+                    <span className="text-emerald-300">
+                      Presença confirmada pelo Síndico no encontro
+                    </span>
+                  ) : hasAcknowledged ? (
+                    <span className="text-[#f4d35e]">
+                      Ciência sinalizada — aguardando confirmação de presença do Síndico no dia
+                    </span>
+                  ) : (
+                    <span className="text-[#c2d4c8]">
+                      Aguardando sua sinalização de ciência
+                    </span>
+                  )}
+                </div>
+
                 <p className="text-sm text-[#c2d4c8]">{ev.description}</p>
                 <div className="flex flex-wrap gap-2 text-xs">
                   {ev.minutesLabel && (
@@ -530,8 +575,8 @@ export function ResidentPanel({
                   )}
                 </div>
                 <p className="text-[11px] text-[#c2d4c8]">
-                  Participantes registrados ({ev.attendees.length}):{" "}
-                  {ev.attendees.join(", ") || "Nenhum ainda"}
+                  Ciências: {acks.length} • Presenças confirmadas pelo Síndico:{" "}
+                  {ev.attendees.length}
                 </p>
               </div>
             );
@@ -552,6 +597,7 @@ export function ResidentPanel({
                 b.deadline < today &&
                 b.votesAgainst === 0;
               const isClosed = b.deadline < today || b.status !== "aberto";
+              const myVote = b.votedBy?.[user.uid];
 
               return (
                 <div key={b.id} className="chalk-card p-4 space-y-2.5">
@@ -571,42 +617,34 @@ export function ResidentPanel({
                       R$ {b.amount.toFixed(2)}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between pt-2 border-t border-white/10 text-xs">
+                  <div className="flex items-center justify-between pt-2 border-t border-white/10 text-xs gap-2">
                     <span className="text-[#c2d4c8]">
                       Prazo: {b.deadline} • A favor: {b.votesFor} | Contra:{" "}
                       {b.votesAgainst}
                     </span>
-                    {!isClosed && (
-                      <div className="flex gap-2">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            handleVoteBudget(
-                              b.id,
-                              b.votesFor,
-                              b.votesAgainst,
-                              "for"
-                            )
-                          }
-                          className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold cursor-pointer"
-                        >
-                          <ThumbsUp className="w-3.5 h-3.5" /> Aprovar
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            handleVoteBudget(
-                              b.id,
-                              b.votesFor,
-                              b.votesAgainst,
-                              "against"
-                            )
-                          }
-                          className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-500/20 text-rose-300 font-bold cursor-pointer"
-                        >
-                          <ThumbsDown className="w-3.5 h-3.5" /> Contra
-                        </button>
-                      </div>
+                    {myVote ? (
+                      <span className="px-2.5 py-1 rounded-lg bg-[#26533e] text-[#f4d35e] font-bold">
+                        Você votou: {myVote === "for" ? "A favor" : "Contra"}
+                      </span>
+                    ) : (
+                      !isClosed && (
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleVoteBudget(b, "for")}
+                            className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold cursor-pointer"
+                          >
+                            <ThumbsUp className="w-3.5 h-3.5" /> Aprovar
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleVoteBudget(b, "against")}
+                            className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-500/20 text-rose-300 font-bold cursor-pointer"
+                          >
+                            <ThumbsDown className="w-3.5 h-3.5" /> Contra
+                          </button>
+                        </div>
+                      )
                     )}
                   </div>
                 </div>

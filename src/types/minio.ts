@@ -72,7 +72,15 @@ export interface BudgetProposal {
   deadline: string;
   votesFor: number;
   votesAgainst: number;
+  votedBy?: Record<string, "for" | "against">;
   status: "aberto" | "aprovado" | "rejeitado";
+}
+
+export interface EventAcknowledgement {
+  uid: string;
+  name: string;
+  apartmentNumber: string;
+  at: string;
 }
 
 export interface CondoEvent {
@@ -82,6 +90,7 @@ export interface CondoEvent {
   description: string;
   date: string;
   isMandatoryAssembly: boolean;
+  acknowledgedBy?: EventAcknowledgement[];
   attendees: string[];
   minutesLabel?: string; // Ata anexada
   minutesUrl?: string;

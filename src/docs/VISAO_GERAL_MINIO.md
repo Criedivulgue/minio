@@ -1,6 +1,6 @@
 # Mínio — Visão Geral, Regras de Negócio e Arquitetura
 
-Documento de referência contínua do projeto **Mínio**, criado para orientar futuras sessões de desenvolvimento.
+Documento de referência contínua do projeto **Mínio**, atualizado após a conclusão dos Lotes 1, 2, 3, polimentos e implantação das regras de segurança.
 
 ---
 
@@ -21,11 +21,11 @@ Seu objetivo principal é resolver a gestão do dia a dia com baixo custo e zero
 ---
 
 ## 3. Fluxo de Entrada e Onboarding
-1. O **Super Admin** cadastra o condomínio (com número único fixo, ex: `1042`) e cria a primeira conta, que é a do **Síndico**.
+1. O **Super Admin** cadastra o condomínio (com número único fixo, ex: `1042`) e cria a primeira conta, que é a do **Síndico** (com e-mail e senha inicial).
 2. O **Síndico** configura o condomínio (foto da fachada, chave Pix, link do grupo do WhatsApp, valor mensal, vencimento e apartamentos).
-3. O Síndico gera/copia o **Ofício de Boas-Vindas** (modelo pronto no painel) e entrega aos moradores convidando-os para o grupo do WhatsApp, explicando as vantagens de **transparência, organização e segurança**.
+3. O Síndico usa o **Ofício de Boas-Vindas** (modelo pronto no painel, com botões de **Copiar Link**, **Enviar no WhatsApp** e **Copiar Ofício**) e entrega aos moradores convidando-os para o grupo do WhatsApp, explicando as vantagens de **transparência, organização e segurança**.
 4. O link do Mínio (ex: `https://minio--cminio.us-east4.hosted.app/?condo=1042`) fica **fixado no topo do grupo do WhatsApp**.
-5. Ao abrir o link, a **foto** e o **número único do condomínio** já aparecem fixos na tela de login. O morador entra apenas com **E-mail e Senha** (sem login social, para facilitar o uso por moradores que já possuem e-mails antigos).
+5. Ao abrir o link, a **foto** e o **número único do condomínio** já aparecem fixos na tela de login. O morador entra apenas com **E-mail e Senha** (sem login Google, facilitando para moradores com e-mails antigos), contando também com a opção **Esqueci minha senha**.
 
 ---
 
@@ -34,61 +34,77 @@ Seu objetivo principal é resolver a gestão do dia a dia com baixo custo e zero
 ### 4.1. Residente (Morador)
 Menu estilo Instagram: `Home` • `Conta` • `Eventos` • `Despesas` • `Estatuto`
 * **Home (Histórico de Pagamentos):**
-  * Semáforo visual imediato: **Verde** (Pago), **Amarelo** (A vencer), **Vermelho** (Vencido).
-  * Tipos de cobrança: **Condomínio**, **Taxa de App** e **Taxas Extras**.
-  * **Pagamento via Pix:** O morador clica no item em aberto, copia a chave Pix **direto para a conta do Síndico**, realiza o pagamento e registra o recibo/comprovante no app.
+  * Semáforo visual imediato: **Verde** (Pago), **Amarelo** (A vencer), **Vermelho** (Vencido — vira automaticamente após a data de vencimento).
+  * Tipos de cobrança exibidos ao morador: **Condomínio** (onde o síndico já embute os custos) e **Taxas Extras**. A assinatura do aplicativo fica exclusivamente entre Síndico e Super Admin.
+  * **Pagamento via Pix:** O morador clica no item em aberto, copia a chave Pix **direto para a conta do Síndico**, realiza o pagamento, informa o código/observação e pode **anexar foto ou PDF do comprovante** (salvo no Storage).
+  * **Recibo de Quitação:** Para itens já pagos, exibe o botão **Ver Recibo de Quitação** com os dados do pagamento e confirmação do síndico.
 * **Conta:** Dados do morador, apartamento e condomínio.
-* **Eventos:** Visualiza reuniões e **assembleias obrigatórias**, confirma presença e consulta atas e áudios anexados.
-* **Despesas:** Acompanha notas fiscais/recibos de despesas e vota em **orçamentos online**.
+* **Eventos:** Visualiza reuniões e **assembleias obrigatórias**, **sinaliza ciência** do evento, acompanha seu status (*Aguardando ciência* / *Ciência sinalizada* / *Presença confirmada pelo Síndico*) e abre **atas e áudios** anexados.
+* **Despesas:** Acompanha notas fiscais/recibos de despesas (com link para visualizar a nota) e vota em **orçamentos online** (1 voto por usuário, com regra de aprovação automática após o prazo quando não há votos contrários).
 * **Estatuto:** Consulta documentos oficiais públicos do condomínio (estatuto, ofício de eleição, planta padrão e exceções).
 
 ### 4.2. Síndico
 Menu: `Pagamentos` • `Config` • `Financeiro` • `Eventos` • `Planos`
-* **Pagamentos (Home):** Acompanha os pagamentos dos apartamentos e **dá baixa manualmente** após confirmar o recebimento do Pix na conta bancária.
+* **Pagamentos (Home):**
+  * Botão **Gerar Mensalidades** do mês atual (`condominio`) para todos os apartamentos ativos.
+  * Filtro rápido (**Todos / A vencer / Vencidos / Pagos**).
+  * Visualiza recibos/comprovantes enviados pelos moradores e **dá baixa manualmente** após confirmar o recebimento do Pix na conta bancária.
 * **Config:**
-  * Cadastro de apartamentos, proprietários e residentes (com criação de acesso). **Regra de integridade:** pode adicionar ou *esconder/mostrar*, **nunca deletar**.
+  * Cadastro de apartamentos, proprietários e residentes (com criação de acesso). **Regra de integridade:** pode adicionar, **editar** morador/e-mail ou *esconder/mostrar*, **nunca deletar**.
   * Upload da **imagem do condomínio** (exibida no login e header).
+  * **Baixar Modelo** e upload de **documentos oficiais** (Estatuto, Ofício de Eleição, Planta Padrão e Planta Exceção).
   * Campo da **chave Pix** e **link do Grupo do WhatsApp**.
   * Definição do **valor do condomínio** e das **datas limite** (mensalidade e taxas).
-  * **Modelo de Ofício / Carta Convite** pronto para copiar e distribuir.
-* **Financeiro:** Lança **taxas extras** para os apartamentos ativos e publica **orçamentos para votação online** (regra: se não houver quórum nem votos contrários até o prazo, o orçamento é dado como aprovado).
-* **Eventos:** Cria eventos e marca **assembleias obrigatórias**, acompanha a lista de presença e anexa atas e áudios.
-* **Planos:** Área livre para o síndico registrar planos, anotações, metas e datas.
+  * **Modelo de Ofício / Carta Convite** com atalhos para **Copiar Link**, **WhatsApp** e **Copiar Ofício**.
+* **Financeiro:**
+  * Lança **taxas extras** para os apartamentos ativos.
+  * Publica **orçamentos para votação online** (com prazo, placar em tempo real no próprio painel e aprovação automática sem oposição).
+  * Lança **despesas, recibos e notas fiscais** com anexo.
+  * **Assinatura do App Mínio:** Visualiza a chave Pix do Super Admin, faturas geradas e informa o comprovante de pagamento do aplicativo.
+* **Eventos:** Cria eventos e marca **assembleias obrigatórias**, visualiza as **sinalizações de ciência** dos moradores (nome, apartamento e data/hora), **confirma a presença** no dia do encontro e faz upload de **atas** e **áudios**.
+* **Planos:** Área livre para o síndico registrar planos, anotações, metas e datas, podendo marcar cada meta como **concluída**.
 
 ### 4.3. Super Admin
 Conta configurada: `criedivulguee@gmail.com`
-* **Condomínios:** Cria novos condomínios e a primeira conta (Síndico), e **ativa/desativa** o aplicativo por condomínio.
-* **Financeiro da Plataforma:** Gerencia a cobrança por apartamento (referência padrão: **R\$ 6,50/apto**, com **R\$ 2,50** de repasse), podendo alternar entre plano **mensal** ou **anual**.
-* **Uso da IA:** Acompanha o consumo da IA de atendimento.
+* **Condomínios:** Cria novos condomínios e a primeira conta (Síndico), **ativa/desativa** o aplicativo por condomínio e pode ativar o **Modo Manutenção** com aviso personalizado (exibindo a chave Pix para o síndico regularizar).
+* **Financeiro da Plataforma:**
+  * Cadastra sua **Chave Pix** para receber dos síndicos (`platform_config/global`).
+  * Gerencia a cobrança por apartamento (referência padrão: **R\$ 6,50/apto**, com **R\$ 2,50** de repasse), podendo alternar entre plano **mensal** ou **anual**.
+  * Gera cobranças e acompanha o **histórico de pagamentos** (`platform_invoices`) com confirmação de recebimento.
+* **Uso da IA:** Acompanha o total de perguntas respondidas pela IA em tempo real (`ai_usage`).
 
 ---
 
 ## 5. IA de Atendimento
 * **Botão flutuante** presente em todos os painéis (Residente, Síndico e Super Admin).
 * Limite de **3 perguntas por dia** por usuário (registrado na coleção `ai_usage`).
+* Rota backend `/api/ai` preparada para **Gemini API** (`GEMINI_API_KEY`) com fallback inteligente contextualizado com os dados do condomínio.
 
 ---
 
-## 6. Arquitetura Técnica e Infraestrutura
+## 6. Arquitetura Técnica e Segurança
 * **Frontend:** Next.js `16.5.3` (App Router, Turbopack), React `19.3.1`, TypeScript, Tailwind CSS `4.3.3`, `lucide-react`.
 * **Backend / BaaS (Projeto Firebase `cminio`):**
   * **Firebase Authentication:** E-mail/Senha (`auth`) + instância secundária (`secondary-provision`) para criar contas de síndicos e moradores sem deslogar o administrador atual.
-  * **Cloud Firestore:** Sincronização em tempo real (`onSnapshot`) nas coleções `condominiums`, `apartments`, `payments`, `budgets`, `events`, `documents`, `notes`, `users`, `ai_usage`.
-  * **Firebase Storage:** `gs://cminio.firebasestorage.app` para imagens e arquivos do condomínio.
+  * **Cloud Firestore:** Sincronização em tempo real (`onSnapshot`) nas coleções `condominiums`, `apartments`, `payments`, `budgets`, `events`, `documents`, `notes`, `users`, `platform_config`, `platform_invoices`, `ai_usage`.
+  * **Firebase Storage:** `gs://cminio.firebasestorage.app` para imagens, comprovantes, documentos, atas e áudios.
+  * **Regras de Segurança:** Publicadas via `firebase.json`, `firestore.rules` (isolamento por condomínio, bloqueio de deleção de apartamentos e acesso do Super Admin) e `storage.rules` (leitura pública apenas da capa `cover-*` para a tela de login).
 * **Deploy e Repositório:**
   * GitHub: `https://github.com/Criedivulgue/minio.git` (branch `main`).
   * Hospedagem: **Firebase App Hosting** (`https://minio--cminio.us-east4.hosted.app`), configurado via `apphosting.yaml`.
 
 ### Mapa de Arquivos Principais
-* `src/app/page.tsx` — Orquestração de autenticação, listeners em tempo real do Firestore e roteamento por perfil.
+* `src/app/page.tsx` — Orquestração de autenticação, listeners em tempo real do Firestore, tela de manutenção/bloqueio e roteamento por perfil.
+* `src/app/api/ai/route.ts` — Endpoint da IA de atendimento (Gemini + fallback contextual).
 * `src/app/globals.css` — Tema visual Quadro Escolar (`.chalk-card`, `.chalk-input`, paleta).
 * `src/types/minio.ts` — Interfaces TypeScript de todas as entidades.
 * `src/lib/firebase.ts` — Inicialização do Firebase (`auth`, `db`, `storage`).
 * `src/lib/firestore-service.ts` — Operações CRUD, listeners `onSnapshot`, upload no Storage e provisionamento de usuários.
 * `src/components/InstagramShell.tsx` — Shell responsivo (bottom nav no celular, sidebar no desktop, atalho WhatsApp).
-* `src/components/LoginScreen.tsx` — Tela de login com foto/número do condomínio e E-mail/Senha.
+* `src/components/LoginScreen.tsx` — Tela de login com foto/número do condomínio, E-mail/Senha e Esqueci minha senha.
 * `src/components/ResidentPanel.tsx` — Painel completo do Residente.
 * `src/components/SindicoPanel.tsx` — Painel completo do Síndico.
 * `src/components/SuperAdminPanel.tsx` — Painel completo do Super Admin.
 * `src/components/AiAssistantFab.tsx` — Botão flutuante da IA (3 perguntas/dia).
 * `apphosting.yaml` — Configuração de build, runtime e variáveis `NEXT_PUBLIC_FIREBASE_*` para o Firebase App Hosting.
+* `firebase.json`, `firestore.rules`, `storage.rules` — Regras de segurança implantadas no projeto `cminio`.
