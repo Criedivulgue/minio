@@ -15,10 +15,20 @@ import {
   ThumbsUp,
   ThumbsDown,
   QrCode,
+  Megaphone,
+  MessageSquareWarning,
+  Download,
 } from "lucide-react";
 import { InstagramShell, NavItem } from "@/components/InstagramShell";
+import { MonthlyCashSummary } from "@/components/MonthlyCashSummary";
 import { MinioState } from "@/lib/demo-store";
 import {
+  buildAgreementDocumentText,
+  downloadTextFile,
+} from "@/lib/doc-templates";
+import {
+  createOccurrenceInDb,
+  updateAgreementInDb,
   updateBudgetInDb,
   updateEventInDb,
   updatePaymentInDb,
@@ -56,6 +66,9 @@ export function ResidentPanel({
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
   const [uploadingPix, setUploadingPix] = useState(false);
   const [copiedPix, setCopiedPix] = useState(false);
+  const [occTitle, setOccTitle] = useState("");
+  const [occDesc, setOccDesc] = useState("");
+  const [occMsg, setOccMsg] = useState("");
 
   const navItems: NavItem[] = [
     { id: "home", label: "Home", icon: <Home className="w-5 h-5" /> },
@@ -78,12 +91,23 @@ export function ResidentPanel({
   ];
 
   const today = new Date().toISOString().slice(0, 10);
+  const currentMonthRef = today.slice(0, 7);
 
-  const myPayments = state.payments.filter(
-    (p) =>
-      p.condoId === condo.id &&
-      p.type !== "taxa_app" &&
-      p.apartmentNumber === (user.apartmentNumber || "101")
+  const condoPayments = state.payments.filter(
+    (p) => p.condoId === condo.id && p.type !== "taxa_app"
+  );
+  const myPayments = condoPayments.filter(
+    (p) => p.apartmentNumber === (user.apartmentNumber || "101")
+  );
+  const myOccurrences = (state.occurrences || []).filter(
+    (o) =>
+      o.condoId === condo.id &&
+      o.apartmentNumber === (user.apartmentNumber || "101")
+  );
+  const myAgreements = (state.agreements || []).filter(
+    (a) =>
+      a.condoId === condo.id &&
+      a.apartmentNumber === (user.apartmentNumber || "101")
   );
   const condoEvents = state.events.filter((e) => e.condoId === condo.id);
   const condoDocs = state.documents.filter((d) => d.condoId === condo.id);
@@ -171,10 +195,30 @@ export function ResidentPanel({
     });
   }
 
+  async function handleCreateOccurrence(e: React.FormEvent) {
+    e.preventDefault();
+    setOccMsg("");
+    if (!occTitle.trim()) return;
+    await createOccurrenceInDb({
+      id: `occ-${Date.now()}`,
+      condoId: condo.id,
+      apartmentNumber: user.apartmentNumber || "101",
+      residentName: user.name,
+      title: occTitle.trim(),
+      description: occDesc.trim(),
+      status: "aberta",
+      createdAt: today,
+    });
+    setOccTitle("");
+    setOccDesc("");
+    setOccMsg("Ocorrência enviada ao Síndico!");
+  }
+
   const typeLabel: Record<PaymentRecord["type"], string> = {
     condominio: "Condomínio",
     taxa_app: "Taxa de App",
     taxa_extra: "Taxa Extra",
+    pendencia_individual: "Acordo / Débito Individual",
   };
 
   return (
@@ -189,6 +233,87 @@ export function ResidentPanel({
       {/* HOME / HISTÓRICO DE PAGAMENTOS */}
       {activeTab === "home" && (
         <div className="space-y-4">
+          {condo.noticeBoard && (
+            <div className="chalk-card p-4 border-l-4 border-l-[#f4d35e] bg-[#1b3e2e] space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#f4d35e] uppercase tracking-wide">
+                  <Megaphone className="w-4 h-4" /> Quadro de Recados do Síndico
+                </span>
+                {condo.noticeUpdatedAt && (
+                  <span className="text-[10px] text-[#c2d4c8]">
+                    {condo.noticeUpdatedAt}
+                  </span>
+                )}
+              </div>
+              <p className="text-sm text-[#f4f7f2] whitespace-pre-line leading-relaxed">
+                {condo.noticeBoard}
+              </p>
+            </div>
+          )}
+
+          {myAgreements.length > 0 && (
+            <div className="chalk-card p-4 space-y-2.5">
+              <h3 className="text-sm font-extrabold text-[#f4d35e]">
+                Meus Acordos e Parcelamentos
+              </h3>
+              {myAgreements.map((agr) => (
+                <div
+                  key={agr.id}
+                  className="chalk-card-soft p-3 space-y-2 text-xs"
+                >
+                  <div className="flex justify-between items-start gap-2">
+                    <div>
+                      <p className="font-bold text-[#f4f7f2] text-sm">
+                        {agr.title}
+                      </p>
+                      <p className="text-[#f4d35e] font-semibold">
+                        Total: R$ {agr.totalAmount.toFixed(2)} em{" "}
+                        {agr.installments}x • 1º venc: {agr.firstDueDate}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        downloadTextFile(
+                          `acordo-apto-${agr.apartmentNumber}.txt`,
+                          buildAgreementDocumentText(agr, condo)
+                        )
+                      }
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#26533e] text-[#f4d35e] font-bold cursor-pointer shrink-0"
+                    >
+                      <Download className="w-3.5 h-3.5" /> Baixar
+                    </button>
+                  </div>
+                  <p className="text-[#c2d4c8] whitespace-pre-line leading-relaxed">
+                    {agr.terms}
+                  </p>
+                  <div className="pt-1">
+                    {agr.residentAcceptedAt ? (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 font-bold">
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        Acordo aceito em {agr.residentAcceptedAt}
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateAgreementInDb(agr.id, {
+                            residentAcceptedAt: new Date().toLocaleString(
+                              "pt-BR"
+                            ),
+                          })
+                        }
+                        className="rounded-xl bg-emerald-400 text-[#142d21] font-extrabold px-3.5 py-1.5 cursor-pointer"
+                      >
+                        Concordo com os Termos do Acordo
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
           <div className="chalk-card p-4 flex items-center justify-between">
             <div>
               <h2 className="text-lg font-extrabold text-[#f4f7f2]">
@@ -482,6 +607,75 @@ export function ResidentPanel({
               </div>
             </div>
           </div>
+
+          {/* Registrar Ocorrência ao Síndico */}
+          <form
+            onSubmit={handleCreateOccurrence}
+            className="chalk-card p-5 space-y-3"
+          >
+            <h3 className="text-base font-extrabold text-[#f4f7f2] flex items-center gap-2">
+              <MessageSquareWarning className="w-5 h-5 text-[#f4d35e]" />
+              Registrar Ocorrência ao Síndico
+            </h3>
+            <p className="text-xs text-[#c2d4c8]">
+              Relate problemas do prédio (lâmpada queimada, portão, vazamento,
+              barulho) diretamente ao Síndico.
+            </p>
+            <input
+              type="text"
+              placeholder="Assunto (ex: Lâmpada queimada no corredor)"
+              value={occTitle}
+              onChange={(e) => setOccTitle(e.target.value)}
+              className="chalk-input w-full px-3 py-2 text-sm"
+            />
+            <textarea
+              placeholder="Descreva o local ou detalhes..."
+              value={occDesc}
+              onChange={(e) => setOccDesc(e.target.value)}
+              className="chalk-input w-full px-3 py-2 text-sm"
+              rows={2}
+            />
+            {occMsg && <p className="text-xs text-emerald-300">{occMsg}</p>}
+            <button
+              type="submit"
+              className="rounded-xl bg-[#f4d35e] text-[#183628] font-bold px-4 py-2 text-sm cursor-pointer"
+            >
+              Enviar Ocorrência
+            </button>
+          </form>
+
+          {myOccurrences.length > 0 && (
+            <div className="space-y-2">
+              <h3 className="text-sm font-extrabold text-[#f4f7f2]">
+                Minhas Ocorrências
+              </h3>
+              {myOccurrences.map((occ) => (
+                <div
+                  key={occ.id}
+                  className="chalk-card p-3.5 flex items-start justify-between gap-2 text-xs"
+                >
+                  <div>
+                    <p className="font-bold text-[#f4f7f2]">{occ.title}</p>
+                    {occ.description && (
+                      <p className="text-[#c2d4c8] mt-0.5">{occ.description}</p>
+                    )}
+                    <p className="text-[10px] text-[#c2d4c8] mt-1">
+                      Enviada em {occ.createdAt}
+                    </p>
+                  </div>
+                  <span
+                    className={`px-2.5 py-1 rounded-full font-bold shrink-0 ${
+                      occ.status === "resolvida"
+                        ? "bg-emerald-500/20 text-emerald-300"
+                        : "bg-amber-400/20 text-amber-200"
+                    }`}
+                  >
+                    {occ.status === "resolvida" ? "Resolvida" : "Aberta"}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -587,6 +781,12 @@ export function ResidentPanel({
       {/* DESPESAS / VOTAÇÃO */}
       {activeTab === "despesas" && (
         <div className="space-y-5">
+          <MonthlyCashSummary
+            payments={condoPayments}
+            expenses={expenses}
+            monthRef={currentMonthRef}
+          />
+
           <div className="space-y-3">
             <h2 className="text-lg font-extrabold text-[#f4f7f2]">
               Orçamentos para Votação Online

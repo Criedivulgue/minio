@@ -23,8 +23,10 @@ import { db, storage } from "@/lib/firebase";
 import {
   Apartment,
   BudgetProposal,
+  CondoAgreement,
   CondoDocument,
   CondoEvent,
+  CondoOccurrence,
   Condominium,
   PaymentRecord,
   PlatformInvoice,
@@ -229,6 +231,32 @@ export async function updateNoteInDb(
   patch: Partial<SindicoNote>
 ): Promise<void> {
   await updateDoc(doc(db, "notes", noteId), patch);
+}
+
+export async function createOccurrenceInDb(
+  occ: CondoOccurrence
+): Promise<void> {
+  await setDoc(doc(db, "occurrences", occ.id), occ);
+}
+
+export async function updateOccurrenceInDb(
+  occId: string,
+  patch: Partial<CondoOccurrence>
+): Promise<void> {
+  await updateDoc(doc(db, "occurrences", occId), patch);
+}
+
+export async function createAgreementInDb(
+  agreement: CondoAgreement
+): Promise<void> {
+  await setDoc(doc(db, "agreements", agreement.id), agreement);
+}
+
+export async function updateAgreementInDb(
+  agreementId: string,
+  patch: Partial<CondoAgreement>
+): Promise<void> {
+  await updateDoc(doc(db, "agreements", agreementId), patch);
 }
 
 export async function uploadCondoFile(

@@ -1,4 +1,4 @@
-import { CondoDocument, Condominium } from "@/types/minio";
+import { CondoAgreement, CondoDocument, Condominium } from "@/types/minio";
 
 type OfficialDocCategory = Exclude<CondoDocument["category"], "despesa_nota">;
 
@@ -100,4 +100,37 @@ export function downloadTextFile(filename: string, content: string) {
   link.click();
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
+}
+
+export function buildAgreementDocumentText(
+  agreement: CondoAgreement,
+  condo: Condominium
+): string {
+  const installmentValue =
+    agreement.installments > 0
+      ? agreement.totalAmount / agreement.installments
+      : agreement.totalAmount;
+
+  return `TERMO DE ACORDO E PARCELAMENTO — ${condo.name.toUpperCase()} (Condomínio #${condo.number})
+
+Data do Acordo: ${agreement.createdAt}
+Síndico(a): ${condo.sindicoName}
+Unidade / Morador(a): Apto ${agreement.apartmentNumber} — ${agreement.residentName}
+
+OBJETO DO ACORDO: ${agreement.title}
+VALOR TOTAL ACORDADO: R$ ${agreement.totalAmount.toFixed(2)}
+FORMA DE PAGAMENTO: ${agreement.installments} parcela(s) de R$ ${installmentValue.toFixed(2)}
+1º VENCIMENTO: ${agreement.firstDueDate}
+CHAVE PIX DO SÍNDICO: ${condo.pixKey || "A definir"}
+
+DETALHES E CONDIÇÕES COMBINADAS:
+${agreement.terms}
+
+STATUS DE ACEITE DO RESIDENTE:
+${
+  agreement.residentAcceptedAt
+    ? `Aceito digitalmente no aplicativo Mínio em ${agreement.residentAcceptedAt}`
+    : "Aguardando confirmação/aceite digital do residente no Mínio."
+}
+`;
 }

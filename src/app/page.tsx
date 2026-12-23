@@ -19,8 +19,10 @@ import {
 import {
   Apartment,
   BudgetProposal,
+  CondoAgreement,
   CondoDocument,
   CondoEvent,
+  CondoOccurrence,
   Condominium,
   PaymentRecord,
   PlatformInvoice,
@@ -36,6 +38,8 @@ const EMPTY_STATE: MinioState = {
   events: [],
   documents: [],
   notes: [],
+  occurrences: [],
+  agreements: [],
   platformInvoices: [],
   superAdminPixKey: "",
   aiDailyUsage: {},
@@ -109,6 +113,16 @@ export default function HomePage() {
       subscribeCollection<SindicoNote>(
         "notes",
         (notes) => setState((prev) => ({ ...prev, notes })),
+        condoScope
+      ),
+      subscribeCollection<CondoOccurrence>(
+        "occurrences",
+        (occurrences) => setState((prev) => ({ ...prev, occurrences })),
+        condoScope
+      ),
+      subscribeCollection<CondoAgreement>(
+        "agreements",
+        (agreements) => setState((prev) => ({ ...prev, agreements })),
         condoScope
       ),
       subscribeCollection<PlatformInvoice>(

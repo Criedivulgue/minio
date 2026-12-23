@@ -12,7 +12,9 @@ import {
   EyeOff,
   FileText,
   Home,
+  Megaphone,
   MessageCircle,
+  MessageSquareWarning,
   NotebookPen,
   Pencil,
   Plus,
@@ -24,12 +26,15 @@ import {
   Wallet,
 } from "lucide-react";
 import { InstagramShell, NavItem } from "@/components/InstagramShell";
+import { MonthlyCashSummary } from "@/components/MonthlyCashSummary";
 import { MinioState } from "@/lib/demo-store";
 import {
+  buildAgreementDocumentText,
   buildOfficialDocTemplate,
   downloadTextFile,
 } from "@/lib/doc-templates";
 import {
+  createAgreementInDb,
   createApartmentInDb,
   createBudgetInDb,
   createDocumentInDb,
@@ -42,6 +47,7 @@ import {
   updateCondominiumInDb,
   updateEventInDb,
   updateNoteInDb,
+  updateOccurrenceInDb,
   updatePaymentInDb,
   updatePlatformInvoiceInDb,
   uploadCondoFile,
@@ -68,7 +74,19 @@ export function SindicoPanel({
   const [residentName, setResidentName] = useState("");
   const [residentEmail, setResidentEmail] = useState("");
   const [residentPassword, setResidentPassword] = useState("");
+  const [initDebtTitle, setInitDebtTitle] = useState("");
+  const [initDebtAmount, setInitDebtAmount] = useState("");
+  const [initDebtDueDate, setInitDebtDueDate] = useState("");
   const [aptMsg, setAptMsg] = useState("");
+
+  // Acordo / Débito individual parcelado
+  const [indAptNumber, setIndAptNumber] = useState("");
+  const [indTitle, setIndTitle] = useState("");
+  const [indTotalAmount, setIndTotalAmount] = useState("");
+  const [indInstallments, setIndInstallments] = useState("1");
+  const [indFirstDueDate, setIndFirstDueDate] = useState("");
+  const [indTerms, setIndTerms] = useState("");
+  const [indMsg, setIndMsg] = useState("");
 
   // Documentos oficiais
   const [docCategory, setDocCategory] =
@@ -112,6 +130,8 @@ export function SindicoPanel({
   const [editingAptId, setEditingAptId] = useState<string | null>(null);
   const [editResidentName, setEditResidentName] = useState("");
   const [editResidentEmail, setEditResidentEmail] = useState("");
+  const [noticeText, setNoticeText] = useState(condo.noticeBoard || "");
+  const [noticeSavedMsg, setNoticeSavedMsg] = useState("");
 
   const navItems: NavItem[] = [
     { id: "home", label: "Pagamentos", icon: <Home className="w-5 h-5" /> },
@@ -148,7 +168,14 @@ export function SindicoPanel({
   const condoEvents = state.events.filter((e) => e.condoId === condo.id);
   const condoNotes = state.notes.filter((n) => n.condoId === condo.id);
   const condoDocs = state.documents.filter((d) => d.condoId === condo.id);
+  const condoExpenses = condoDocs.filter((d) => d.category === "despesa_nota");
   const condoBudgets = state.budgets.filter((b) => b.condoId === condo.id);
+  const condoOccurrences = (state.occurrences || []).filter(
+    (o) => o.condoId === condo.id
+  );
+  const condoAgreements = (state.agreements || []).filter(
+    (a) => a.condoId === condo.id
+  );
   const myPlatformInvoices = (state.platformInvoices || []).filter(
     (inv) => inv.condoId === condo.id
   );
@@ -311,15 +338,110 @@ ${condo.sindicoName} — Síndico`;
       setAptMsg(`Apto ${aptNumber.trim()} salvo no Firestore.`);
     }
 
+    const debtVal = parseFloat(initDebtAmount);
+    if (initDebtTitle.trim() && !isNaN(debtVal) && debtVal > 0) {
+      const dueStr = initDebtDueDate || today;
+      await createPaymentInDb({
+        id: `pay-init-${aptNumber.trim()}-${Date.now()}`,
+        condoId: condo.id,
+        apartmentNumber: aptNumber.trim(),
+        residentName: residentName.trim(),
+        type: "pendencia_individual",
+        title: initDebtTitle.trim(),
+        monthRef: dueStr.slice(0, 7),
+        amount: debtVal,
+        dueDate: dueStr,
+        status: dueStr < today ? "vencido" : "a_vencer",
+        confirmedBySindico: false,
+      });
+    }
+
     setAptNumber("");
     setOwnerName("");
     setResidentName("");
     setResidentEmail("");
     setResidentPassword("");
+    setInitDebtTitle("");
+    setInitDebtAmount("");
+    setInitDebtDueDate("");
   }
 
   async function handleToggleHideApt(aptId: string, currentlyHidden: boolean) {
     await updateApartmentInDb(aptId, { hidden: !currentlyHidden });
+  }
+
+  async function handleCreateIndividualAgreement(e: React.FormEvent) {
+    e.preventDefault();
+    setIndMsg("");
+    const total = parseFloat(indTotalAmount);
+    const count = Math.max(1, parseInt(indInstallments, 10) || 1);
+    const apt = condoApts.find((a) => a.number === indAptNumber);
+
+    if (!apt || !indTitle.trim() || isNaN(total) || total <= 0) {
+      setIndMsg(
+        "Selecione o apartamento, informe o motivo e um valor válido."
+      );
+      return;
+    }
+
+    const firstDue = indFirstDueDate || today;
+    const agreementId = `agr-${apt.number}-${Date.now()}`;
+    const baseParcel = Math.floor((total / count) * 100) / 100;
+    const lastParcel = Number(
+      (total - baseParcel * (count - 1)).toFixed(2)
+    );
+
+    const defaultTerms =
+      indTerms.trim() ||
+      `Fica acordado entre o Síndico e o(a) morador(a) do Apto ${apt.number} (${apt.residentName}) o pagamento do débito "${indTitle.trim()}" no valor total de R$ ${total.toFixed(2)}, dividido em ${count} parcela(s) mensais via Pix direto ao Síndico.`;
+
+    await createAgreementInDb({
+      id: agreementId,
+      condoId: condo.id,
+      apartmentNumber: apt.number,
+      residentName: apt.residentName,
+      title: indTitle.trim(),
+      terms: defaultTerms,
+      totalAmount: total,
+      installments: count,
+      firstDueDate: firstDue,
+      createdAt: today,
+    });
+
+    const [y, m, d] = firstDue.split("-").map((n) => parseInt(n, 10));
+    await Promise.all(
+      Array.from({ length: count }).map((_, idx) => {
+        const dueObj = new Date(y, m - 1 + idx, d);
+        const dueStr = `${dueObj.getFullYear()}-${String(dueObj.getMonth() + 1).padStart(2, "0")}-${String(dueObj.getDate()).padStart(2, "0")}`;
+        const amount = idx === count - 1 ? lastParcel : baseParcel;
+        return createPaymentInDb({
+          id: `pay-ind-${agreementId}-${idx + 1}`,
+          condoId: condo.id,
+          apartmentNumber: apt.number,
+          residentName: apt.residentName,
+          type: "pendencia_individual",
+          title:
+            count > 1
+              ? `${indTitle.trim()} (Parcela ${idx + 1}/${count})`
+              : indTitle.trim(),
+          monthRef: dueStr.slice(0, 7),
+          amount,
+          dueDate: dueStr,
+          status: dueStr < today ? "vencido" : "a_vencer",
+          confirmedBySindico: false,
+          agreementId,
+        });
+      })
+    );
+
+    setIndTitle("");
+    setIndTotalAmount("");
+    setIndInstallments("1");
+    setIndFirstDueDate("");
+    setIndTerms("");
+    setIndMsg(
+      `Acordo registrado e ${count} parcela(s) gerada(s) exclusivamente para o Apto ${apt.number}!`
+    );
   }
 
   async function handleAddExtraFee(e: React.FormEvent) {
@@ -549,6 +671,11 @@ ${condo.sindicoName} — Síndico`;
                     <span className="text-sm font-bold text-[#f4f7f2]">
                       {p.residentName}
                     </span>
+                    {p.type === "pendencia_individual" && (
+                      <span className="px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-200 text-[10px] font-bold">
+                        DÉBITO INDIVIDUAL
+                      </span>
+                    )}
                     {isOverdue && (
                       <span className="px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 text-[10px] font-bold">
                         VENCIDO
@@ -669,6 +796,57 @@ ${condo.sindicoName} — Síndico`;
                 onChange={handleImageUpload}
                 className="text-xs text-[#c2d4c8] file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-[#f4d35e] file:text-[#183628] file:font-bold cursor-pointer"
               />
+            </div>
+          </div>
+
+          {/* Quadro de Recados na Home dos Moradores */}
+          <div className="chalk-card p-4 space-y-2.5">
+            <h3 className="font-bold text-[#f4f7f2] flex items-center gap-2">
+              <Megaphone className="w-4 h-4 text-[#f4d35e]" />
+              Quadro de Recados (Fixado na Home dos Moradores)
+            </h3>
+            <textarea
+              value={noticeText}
+              onChange={(e) => setNoticeText(e.target.value)}
+              placeholder="Ex: Limpeza da caixa d'água amanhã às 8h. Evite desperdício."
+              className="chalk-input w-full px-3 py-2 text-sm"
+              rows={2}
+            />
+            {noticeSavedMsg && (
+              <p className="text-xs text-emerald-300">{noticeSavedMsg}</p>
+            )}
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={async () => {
+                  await updateCondoField({
+                    noticeBoard: noticeText.trim(),
+                    noticeUpdatedAt: today,
+                  });
+                  setNoticeSavedMsg("Recado publicado na Home dos moradores!");
+                  setTimeout(() => setNoticeSavedMsg(""), 2500);
+                }}
+                className="rounded-xl bg-[#f4d35e] text-[#183628] font-bold px-4 py-2 text-xs cursor-pointer"
+              >
+                Publicar Recado
+              </button>
+              {condo.noticeBoard && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    setNoticeText("");
+                    await updateCondoField({
+                      noticeBoard: "",
+                      noticeUpdatedAt: "",
+                    });
+                    setNoticeSavedMsg("Recado removido.");
+                    setTimeout(() => setNoticeSavedMsg(""), 2500);
+                  }}
+                  className="rounded-xl bg-white/10 text-[#f4f7f2] font-bold px-4 py-2 text-xs cursor-pointer"
+                >
+                  Limpar Recado
+                </button>
+              )}
             </div>
           </div>
 
@@ -854,6 +1032,33 @@ ${condo.sindicoName} — Síndico`;
                 onChange={(e) => setResidentPassword(e.target.value)}
                 className="chalk-input px-3 py-2 text-sm sm:col-span-2"
               />
+              <div className="sm:col-span-2 bg-[#142d21] p-3 rounded-xl border border-white/10 space-y-2">
+                <p className="text-[11px] font-bold text-[#f4d35e]">
+                  Pendência / Débito inicial deste apartamento (opcional):
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <input
+                    type="text"
+                    placeholder="Ex: Pintura saldo anterior"
+                    value={initDebtTitle}
+                    onChange={(e) => setInitDebtTitle(e.target.value)}
+                    className="chalk-input px-2.5 py-1.5 text-xs"
+                  />
+                  <input
+                    type="number"
+                    placeholder="Valor (R$)"
+                    value={initDebtAmount}
+                    onChange={(e) => setInitDebtAmount(e.target.value)}
+                    className="chalk-input px-2.5 py-1.5 text-xs"
+                  />
+                  <input
+                    type="date"
+                    value={initDebtDueDate}
+                    onChange={(e) => setInitDebtDueDate(e.target.value)}
+                    className="chalk-input px-2.5 py-1.5 text-xs"
+                  />
+                </div>
+              </div>
               {aptMsg && (
                 <p className="sm:col-span-2 text-xs text-[#f4d35e]">{aptMsg}</p>
               )}
@@ -950,6 +1155,137 @@ ${condo.sindicoName} — Síndico`;
       {/* FINANCEIRO */}
       {activeTab === "financeiro" && (
         <div className="space-y-5">
+          <MonthlyCashSummary
+            payments={condoPayments}
+            expenses={condoExpenses}
+            monthRef={currentMonthRef}
+          />
+
+          {/* Acordo / Débito Exclusivo por Apartamento */}
+          <form
+            onSubmit={handleCreateIndividualAgreement}
+            className="chalk-card p-4 space-y-3"
+          >
+            <div>
+              <h2 className="text-base font-extrabold text-[#f4f7f2]">
+                Acordo / Débito Individual por Residente
+              </h2>
+              <p className="text-xs text-[#c2d4c8]">
+                Gere um documento de acordo e divida em parcelas mensais
+                exclusivas para um apartamento.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <select
+                value={indAptNumber}
+                onChange={(e) => setIndAptNumber(e.target.value)}
+                className="chalk-input px-3 py-2 text-sm"
+              >
+                <option value="">Selecione o apartamento...</option>
+                {condoApts
+                  .filter((a) => !a.hidden)
+                  .map((a) => (
+                    <option key={a.id} value={a.number}>
+                      Apto {a.number} — {a.residentName}
+                    </option>
+                  ))}
+              </select>
+              <input
+                type="text"
+                placeholder="Motivo (ex: Pintura do prédio)"
+                value={indTitle}
+                onChange={(e) => setIndTitle(e.target.value)}
+                className="chalk-input px-3 py-2 text-sm"
+              />
+              <input
+                type="number"
+                placeholder="Valor total (R$)"
+                value={indTotalAmount}
+                onChange={(e) => setIndTotalAmount(e.target.value)}
+                className="chalk-input px-3 py-2 text-sm"
+              />
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="number"
+                  min={1}
+                  max={24}
+                  placeholder="Parcelas"
+                  value={indInstallments}
+                  onChange={(e) => setIndInstallments(e.target.value)}
+                  className="chalk-input px-3 py-2 text-sm"
+                />
+                <input
+                  type="date"
+                  value={indFirstDueDate}
+                  onChange={(e) => setIndFirstDueDate(e.target.value)}
+                  className="chalk-input px-3 py-2 text-sm"
+                />
+              </div>
+            </div>
+            {parseFloat(indTotalAmount) > 0 && (
+              <p className="text-xs text-[#f4d35e] font-bold">
+                Prévia: {Math.max(1, parseInt(indInstallments, 10) || 1)}x de R${" "}
+                {(
+                  parseFloat(indTotalAmount) /
+                  Math.max(1, parseInt(indInstallments, 10) || 1)
+                ).toFixed(2)}
+              </p>
+            )}
+            <textarea
+              placeholder="Detalhes do acordo combinado entre Síndico e Residente (ex: pagamento todo dia 10 via Pix...)"
+              value={indTerms}
+              onChange={(e) => setIndTerms(e.target.value)}
+              className="chalk-input w-full px-3 py-2 text-sm"
+              rows={2}
+            />
+            {indMsg && <p className="text-xs text-emerald-300">{indMsg}</p>}
+            <button
+              type="submit"
+              className="rounded-xl bg-[#f4d35e] text-[#183628] font-extrabold px-4 py-2 text-sm cursor-pointer"
+            >
+              Gerar Acordo e Parcelas
+            </button>
+
+            {condoAgreements.length > 0 && (
+              <div className="pt-2 border-t border-white/10 space-y-2">
+                <p className="text-xs font-bold text-[#f4d35e]">
+                  Documentos de Acordo Firmados:
+                </p>
+                {condoAgreements.map((agr) => (
+                  <div
+                    key={agr.id}
+                    className="chalk-card-soft p-2.5 flex items-center justify-between gap-2 text-xs"
+                  >
+                    <div>
+                      <p className="font-bold text-[#f4f7f2]">
+                        Apto {agr.apartmentNumber} ({agr.residentName}) —{" "}
+                        {agr.title}
+                      </p>
+                      <p className="text-[#c2d4c8]">
+                        R$ {agr.totalAmount.toFixed(2)} em {agr.installments}x •{" "}
+                        {agr.residentAcceptedAt
+                          ? `Aceito em ${agr.residentAcceptedAt}`
+                          : "Aguardando aceite do residente"}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        downloadTextFile(
+                          `acordo-apto-${agr.apartmentNumber}.txt`,
+                          buildAgreementDocumentText(agr, condo)
+                        )
+                      }
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#26533e] text-[#f4d35e] font-bold cursor-pointer shrink-0"
+                    >
+                      <Download className="w-3.5 h-3.5" /> Baixar
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </form>
+
           <form onSubmit={handleAddExtraFee} className="chalk-card p-4 space-y-3">
             <h2 className="text-base font-extrabold text-[#f4f7f2]">
               Lançar Taxa Extra para Todos os Aptos
@@ -1463,6 +1799,69 @@ ${condo.sindicoName} — Síndico`;
               </button>
             </div>
           ))}
+
+          {/* Ocorrências Registradas pelos Moradores */}
+          <div className="chalk-card p-4 space-y-3">
+            <h3 className="text-base font-extrabold text-[#f4f7f2] flex items-center gap-2">
+              <MessageSquareWarning className="w-5 h-5 text-[#f4d35e]" />
+              Ocorrências dos Moradores
+            </h3>
+            {condoOccurrences.length === 0 ? (
+              <p className="text-xs text-[#c2d4c8]">
+                Nenhuma ocorrência registrada pelos moradores até o momento.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {condoOccurrences.map((occ) => (
+                  <div
+                    key={occ.id}
+                    className="chalk-card-soft p-3 flex items-start justify-between gap-3 text-xs"
+                  >
+                    <div>
+                      <span className="px-2 py-0.5 rounded-full bg-[#26533e] text-[#f4d35e] font-bold">
+                        Apto {occ.apartmentNumber}
+                      </span>{" "}
+                      <span className="font-bold text-[#f4f7f2]">
+                        {occ.residentName}
+                      </span>
+                      <p className="font-bold text-sm text-[#f4f7f2] mt-1">
+                        {occ.title}
+                      </p>
+                      {occ.description && (
+                        <p className="text-[#c2d4c8] mt-0.5">
+                          {occ.description}
+                        </p>
+                      )}
+                      <p className="text-[10px] text-[#c2d4c8] mt-1">
+                        Aberta em {occ.createdAt}
+                        {occ.resolvedAt ? ` • Resolvida em ${occ.resolvedAt}` : ""}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateOccurrenceInDb(occ.id, {
+                          status:
+                            occ.status === "resolvida" ? "aberta" : "resolvida",
+                          resolvedAt:
+                            occ.status === "resolvida" ? undefined : today,
+                        })
+                      }
+                      className={`shrink-0 px-3 py-1.5 rounded-lg font-bold cursor-pointer ${
+                        occ.status === "resolvida"
+                          ? "bg-emerald-500/20 text-emerald-300"
+                          : "bg-[#f4d35e] text-[#183628]"
+                      }`}
+                    >
+                      {occ.status === "resolvida"
+                        ? "Resolvida"
+                        : "Marcar Resolvida"}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       )}
     </InstagramShell>

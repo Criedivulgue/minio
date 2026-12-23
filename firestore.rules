@@ -70,6 +70,20 @@ service cloud.firestore {
       allow read, write: if isSindicoOf(resource.data.condoId) || isSindicoOf(request.resource.data.condoId);
     }
 
+    match /occurrences/{occId} {
+      allow read: if belongsToCondo(resource.data.condoId);
+      allow create: if belongsToCondo(request.resource.data.condoId);
+      allow update: if isSindicoOf(resource.data.condoId);
+      allow delete: if isSuperAdmin();
+    }
+
+    match /agreements/{agreementId} {
+      allow read: if belongsToCondo(resource.data.condoId);
+      allow create: if isSindicoOf(request.resource.data.condoId);
+      allow update: if belongsToCondo(resource.data.condoId);
+      allow delete: if isSuperAdmin();
+    }
+
     match /platform_config/{docId} {
       allow read: if isSignedIn();
       allow write: if isSuperAdmin();

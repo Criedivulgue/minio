@@ -2,7 +2,11 @@ export type UserRole = "residente" | "sindico" | "super_admin";
 
 export type PaymentStatus = "pago" | "a_vencer" | "vencido";
 
-export type PaymentType = "condominio" | "taxa_app" | "taxa_extra";
+export type PaymentType =
+  | "condominio"
+  | "taxa_app"
+  | "taxa_extra"
+  | "pendencia_individual";
 
 export interface UserProfile {
   uid: string;
@@ -32,6 +36,8 @@ export interface Condominium {
   sindicoName: string;
   maintenanceMode?: boolean;
   maintenanceMessage?: string;
+  noticeBoard?: string;
+  noticeUpdatedAt?: string;
   createdAt: string;
 }
 
@@ -61,6 +67,7 @@ export interface PaymentRecord {
   pixPaidAt?: string;
   confirmedBySindico: boolean;
   confirmedAt?: string;
+  agreementId?: string;
 }
 
 export interface BudgetProposal {
@@ -137,4 +144,32 @@ export interface PlatformInvoice {
   paidAt?: string;
   confirmedAt?: string;
 }
+
+export interface CondoOccurrence {
+  id: string;
+  condoId: string;
+  apartmentNumber: string;
+  residentName: string;
+  title: string;
+  description: string;
+  status: "aberta" | "resolvida";
+  createdAt: string;
+  resolvedAt?: string;
+}
+
+export interface CondoAgreement {
+  id: string;
+  condoId: string;
+  apartmentNumber: string;
+  residentName: string;
+  title: string;
+  terms: string;
+  totalAmount: number;
+  installments: number;
+  firstDueDate: string;
+  createdAt: string;
+  residentAcceptedAt?: string;
+}
+
+
 

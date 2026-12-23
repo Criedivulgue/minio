@@ -3,8 +3,10 @@
 import {
   Apartment,
   BudgetProposal,
+  CondoAgreement,
   CondoDocument,
   CondoEvent,
+  CondoOccurrence,
   Condominium,
   PaymentRecord,
   PlatformInvoice,
@@ -20,6 +22,8 @@ export interface MinioState {
   events: CondoEvent[];
   documents: CondoDocument[];
   notes: SindicoNote[];
+  occurrences?: CondoOccurrence[];
+  agreements?: CondoAgreement[];
   platformInvoices?: PlatformInvoice[];
   superAdminPixKey?: string;
   aiDailyUsage: Record<string, { date: string; count: number }>;

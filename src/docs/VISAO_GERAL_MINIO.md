@@ -34,13 +34,15 @@ Seu objetivo principal é resolver a gestão do dia a dia com baixo custo e zero
 ### 4.1. Residente (Morador)
 Menu estilo Instagram: `Home` • `Conta` • `Eventos` • `Despesas` • `Estatuto`
 * **Home (Histórico de Pagamentos):**
+  * **Quadro de Recados Fixo** publicado pelo Síndico no topo da tela.
   * Semáforo visual imediato: **Verde** (Pago), **Amarelo** (A vencer), **Vermelho** (Vencido — vira automaticamente após a data de vencimento).
-  * Tipos de cobrança exibidos ao morador: **Condomínio** (onde o síndico já embute os custos) e **Taxas Extras**. A assinatura do aplicativo fica exclusivamente entre Síndico e Super Admin.
+  * Tipos de cobrança exibidos ao morador: **Condomínio**, **Taxas Extras** e **Acordo / Débito Individual** (exclusivo do apartamento). A assinatura do aplicativo fica exclusivamente entre Síndico e Super Admin.
+  * **Meus Acordos e Parcelamentos:** Exibe os termos do acordo firmado com o Síndico, com botão **Concordo com os Termos** (aceite digital) e download do documento.
   * **Pagamento via Pix:** O morador clica no item em aberto, copia a chave Pix **direto para a conta do Síndico**, realiza o pagamento, informa o código/observação e pode **anexar foto ou PDF do comprovante** (salvo no Storage).
   * **Recibo de Quitação:** Para itens já pagos, exibe o botão **Ver Recibo de Quitação** com os dados do pagamento e confirmação do síndico.
-* **Conta:** Dados do morador, apartamento e condomínio.
+* **Conta:** Dados do morador, apartamento, condomínio e seção **Registrar Ocorrência ao Síndico** (com acompanhamento de status Aberta/Resolvida).
 * **Eventos:** Visualiza reuniões e **assembleias obrigatórias**, **sinaliza ciência** do evento, acompanha seu status (*Aguardando ciência* / *Ciência sinalizada* / *Presença confirmada pelo Síndico*) e abre **atas e áudios** anexados.
-* **Despesas:** Acompanha notas fiscais/recibos de despesas (com link para visualizar a nota) e vota em **orçamentos online** (1 voto por usuário, com regra de aprovação automática após o prazo quando não há votos contrários).
+* **Despesas:** Exibe o **Resumo de Caixa do Mês (`Entrou x Saiu = Saldo`)**, acompanha notas fiscais/recibos de despesas e vota em **orçamentos online** (1 voto por usuário, com regra de aprovação automática após o prazo quando não há votos contrários).
 * **Estatuto:** Consulta documentos oficiais públicos do condomínio (estatuto, ofício de eleição, planta padrão e exceções).
 
 ### 4.2. Síndico
@@ -50,19 +52,21 @@ Menu: `Pagamentos` • `Config` • `Financeiro` • `Eventos` • `Planos`
   * Filtro rápido (**Todos / A vencer / Vencidos / Pagos**).
   * Visualiza recibos/comprovantes enviados pelos moradores e **dá baixa manualmente** após confirmar o recebimento do Pix na conta bancária.
 * **Config:**
-  * Cadastro de apartamentos, proprietários e residentes (com criação de acesso). **Regra de integridade:** pode adicionar, **editar** morador/e-mail ou *esconder/mostrar*, **nunca deletar**.
-  * Upload da **imagem do condomínio** (exibida no login e header).
+  * Cadastro de apartamentos, proprietários e residentes (com criação de acesso e campo opcional de **pendência/débito inicial**). **Regra de integridade:** pode adicionar, **editar** morador/e-mail ou *esconder/mostrar*, **nunca deletar**.
+  * Upload da **imagem do condomínio** (exibida no login e header) e **Quadro de Recados** fixado na Home dos moradores.
   * **Baixar Modelo** e upload de **documentos oficiais** (Estatuto, Ofício de Eleição, Planta Padrão e Planta Exceção).
   * Campo da **chave Pix** e **link do Grupo do WhatsApp**.
   * Definição do **valor do condomínio** e das **datas limite** (mensalidade e taxas).
   * **Modelo de Ofício / Carta Convite** com atalhos para **Copiar Link**, **WhatsApp** e **Copiar Ofício**.
 * **Financeiro:**
+  * **Resumo de Caixa do Mês (`Entrou x Saiu = Saldo`)**.
+  * **Acordo / Débito Individual por Residente:** Seleciona um apartamento, define motivo, valor total, parcelas e termos do acordo — gera o documento de acordo (`agreements`) e divide automaticamente em parcelas mensais exclusivas na coleção `payments`.
   * Lança **taxas extras** para os apartamentos ativos.
   * Publica **orçamentos para votação online** (com prazo, placar em tempo real no próprio painel e aprovação automática sem oposição).
   * Lança **despesas, recibos e notas fiscais** com anexo.
   * **Assinatura do App Mínio:** Visualiza a chave Pix do Super Admin, faturas geradas e informa o comprovante de pagamento do aplicativo.
 * **Eventos:** Cria eventos e marca **assembleias obrigatórias**, visualiza as **sinalizações de ciência** dos moradores (nome, apartamento e data/hora), **confirma a presença** no dia do encontro e faz upload de **atas** e **áudios**.
-* **Planos:** Área livre para o síndico registrar planos, anotações, metas e datas, podendo marcar cada meta como **concluída**.
+* **Planos:** Área livre para o síndico registrar planos, anotações, metas e datas (podendo concluir cada meta), além de gerenciar as **Ocorrências dos Moradores** (`Aberta` / `Resolvida`).
 
 ### 4.3. Super Admin
 Conta configurada: `criedivulguee@gmail.com`
