@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Bot,
   Building2,
@@ -15,9 +15,8 @@ import { InstagramShell, NavItem } from "@/components/InstagramShell";
 import { MinioState } from "@/lib/demo-store";
 import {
   createCondominiumInDb,
-  createPlatformInvoiceInDb,
   provisionAuthUser,
-  saveSuperAdminPixKey,
+  savePlatformConfig,
   saveUserProfile,
   updateCondominiumInDb,
   updatePlatformInvoiceInDb,
@@ -48,8 +47,34 @@ export function SuperAdminPanel({
   const [feedback, setFeedback] = useState("");
   const [saving, setSaving] = useState(false);
 
-  const [pixInput, setPixInput] = useState(state.superAdminPixKey || "");
-  const [pixSavedMsg, setPixSavedMsg] = useState("");
+  const cfg = state.platformConfig || {
+    superAdminPixKey: state.superAdminPixKey || "",
+    monthlyPlanPrice: 80,
+    annualPlanPrice: 800,
+    defaultDueDay: 10,
+  };
+
+  const [pixInput, setPixInput] = useState(cfg.superAdminPixKey);
+  const [monthlyPriceInput, setMonthlyPriceInput] = useState(
+    String(cfg.monthlyPlanPrice)
+  );
+  const [annualPriceInput, setAnnualPriceInput] = useState(
+    String(cfg.annualPlanPrice)
+  );
+  const [dueDayInput, setDueDayInput] = useState(String(cfg.defaultDueDay));
+  const [cfgSavedMsg, setCfgSavedMsg] = useState("");
+
+  useEffect(() => {
+    setPixInput(cfg.superAdminPixKey);
+    setMonthlyPriceInput(String(cfg.monthlyPlanPrice));
+    setAnnualPriceInput(String(cfg.annualPlanPrice));
+    setDueDayInput(String(cfg.defaultDueDay));
+  }, [
+    cfg.superAdminPixKey,
+    cfg.monthlyPlanPrice,
+    cfg.annualPlanPrice,
+    cfg.defaultDueDay,
+  ]);
 
   const navItems: NavItem[] = [
     {
@@ -66,7 +91,6 @@ export function SuperAdminPanel({
   ];
 
   const today = new Date().toISOString().slice(0, 10);
-  const currentMonthRef = today.slice(0, 7);
   const invoices = state.platformInvoices || [];
 
   async function handleCreateCondo(e: React.FormEvent) {
@@ -103,8 +127,8 @@ export function SuperAdminPanel({
         maintenanceMode: false,
         maintenanceMessage:
           "Sistema em manutenção por pendência financeira. O Síndico deve regularizar via Pix.",
-        appFeePerApt: 6.5,
-        sindicoSharePerApt: 2.5,
+        appFeePerApt: 0,
+        sindicoSharePerApt: 0,
         billingCycle,
         sindicoEmail: cleanEmail,
         sindicoName: sindicoName.trim() || "Síndico",
@@ -151,41 +175,20 @@ export function SuperAdminPanel({
     });
   }
 
-  async function handleUpdatePricing(
-    condoId: string,
-    patch: Partial<
-      Pick<Condominium, "appFeePerApt" | "sindicoSharePerApt" | "billingCycle">
-    >
-  ) {
-    await updateCondominiumInDb(condoId, patch);
-  }
-
-  async function handleSaveSuperAdminPix(e: React.FormEvent) {
+  async function handleSavePlatformConfig(e: React.FormEvent) {
     e.preventDefault();
-    await saveSuperAdminPixKey(pixInput.trim());
-    setPixSavedMsg("Chave Pix do Super Admin salva!");
-    setTimeout(() => setPixSavedMsg(""), 2500);
-  }
+    const monthly = Math.max(0, parseFloat(monthlyPriceInput) || 0);
+    const annual = Math.max(0, parseFloat(annualPriceInput) || 0);
+    const due = Math.min(28, Math.max(1, parseInt(dueDayInput, 10) || 10));
 
-  async function handleGeneratePlatformInvoice(condo: Condominium) {
-    const aptCount = Math.max(
-      1,
-      state.apartments.filter((a) => a.condoId === condo.id && !a.hidden).length
-    );
-    const multiplier = condo.billingCycle === "anual" ? 12 : 1;
-    const total = aptCount * condo.appFeePerApt * multiplier;
-    const sindicoShare = aptCount * condo.sindicoSharePerApt * multiplier;
-    await createPlatformInvoiceInDb({
-      id: `inv-${condo.id}-${currentMonthRef}-${Date.now()}`,
-      condoId: condo.id,
-      condoNumber: condo.number,
-      condoName: condo.name,
-      monthRef: `${currentMonthRef} (${condo.billingCycle})`,
-      amount: total,
-      sindicoShare,
-      netAmount: total - sindicoShare,
-      status: "pendente",
+    await savePlatformConfig({
+      superAdminPixKey: pixInput.trim(),
+      monthlyPlanPrice: monthly,
+      annualPlanPrice: annual,
+      defaultDueDay: due,
     });
+    setCfgSavedMsg("Configurações de cobrança salvas!");
+    setTimeout(() => setCfgSavedMsg(""), 2500);
   }
 
   return (
@@ -356,144 +359,142 @@ export function SuperAdminPanel({
         </div>
       )}
 
-      {/* FINANCEIRO DO APP + PIX SUPER ADMIN + HISTÓRICO */}
+      {/* FINANCEIRO: VALORES FIXOS MENSAL/ANUAL, VENCIMENTO PADRÃO E PIX */}
       {activeTab === "financeiro" && (
         <div className="space-y-5">
           <form
-            onSubmit={handleSaveSuperAdminPix}
-            className="chalk-card p-4 space-y-2.5"
+            onSubmit={handleSavePlatformConfig}
+            className="chalk-card p-4 space-y-3"
           >
             <h2 className="text-base font-extrabold text-[#f4f7f2] flex items-center gap-2">
               <Shield className="w-5 h-5 text-[#f4d35e]" />
-              Sua Chave Pix para Receber dos Síndicos
+              Valores Fixos da Assinatura, Vencimento e Pix
             </h2>
-            <div className="flex gap-2">
-              <input
-                type="text"
-                value={pixInput || state.superAdminPixKey || ""}
-                onChange={(e) => setPixInput(e.target.value)}
-                placeholder="CPF, CNPJ, E-mail ou Chave Aleatória"
-                className="chalk-input flex-1 px-3 py-2 text-sm"
-              />
-              <button
-                type="submit"
-                className="rounded-xl bg-[#f4d35e] text-[#183628] font-bold px-4 py-2 text-sm cursor-pointer"
-              >
-                Salvar Pix
-              </button>
+            <p className="text-xs text-[#c2d4c8]">
+              Valores fixos cobrados ao Síndico (independente do número de
+              apartamentos).
+            </p>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+              <div className="sm:col-span-2">
+                <label className="block text-[#c2d4c8] mb-1">
+                  Sua Chave Pix para Receber dos Síndicos
+                </label>
+                <input
+                  type="text"
+                  value={pixInput}
+                  onChange={(e) => setPixInput(e.target.value)}
+                  placeholder="CPF, CNPJ, E-mail ou Chave Aleatória"
+                  className="chalk-input w-full px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-[#c2d4c8] mb-1">
+                  Pagamento Mensal (R$)
+                </label>
+                <input
+                  type="number"
+                  step="1"
+                  value={monthlyPriceInput}
+                  onChange={(e) => setMonthlyPriceInput(e.target.value)}
+                  className="chalk-input w-full px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-[#c2d4c8] mb-1">
+                  Pagamento Anual (R$)
+                </label>
+                <input
+                  type="number"
+                  step="1"
+                  value={annualPriceInput}
+                  onChange={(e) => setAnnualPriceInput(e.target.value)}
+                  className="chalk-input w-full px-3 py-2 text-sm"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-[#c2d4c8] mb-1">
+                  Dia Padrão de Vencimento (1 a 28)
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={28}
+                  value={dueDayInput}
+                  onChange={(e) => setDueDayInput(e.target.value)}
+                  className="chalk-input w-full px-3 py-2 text-sm"
+                />
+              </div>
             </div>
-            {pixSavedMsg && (
-              <p className="text-xs text-emerald-300">{pixSavedMsg}</p>
+
+            {cfgSavedMsg && (
+              <p className="text-xs text-emerald-300">{cfgSavedMsg}</p>
             )}
+
+            <button
+              type="submit"
+              className="rounded-xl bg-[#f4d35e] text-[#183628] font-bold px-4 py-2 text-sm cursor-pointer"
+            >
+              Salvar Configurações
+            </button>
           </form>
 
-          {state.condominiums.map((c) => {
-            const aptCount = Math.max(
-              1,
-              state.apartments.filter((a) => a.condoId === c.id && !a.hidden)
-                .length
-            );
-            const multiplier = c.billingCycle === "anual" ? 12 : 1;
-            const totalBruto = aptCount * c.appFeePerApt * multiplier;
-            const parteSindico = aptCount * c.sindicoSharePerApt * multiplier;
-            const liquidoPlataforma = totalBruto - parteSindico;
+          {/* Plano Ativo por Condomínio (Mensal ou Anual) */}
+          <div className="space-y-3">
+            <h3 className="text-sm font-extrabold text-[#f4d35e]">
+              Plano Ativo por Condomínio
+            </h3>
+            {state.condominiums.map((c) => {
+              const planValue =
+                c.billingCycle === "anual"
+                  ? cfg.annualPlanPrice
+                  : cfg.monthlyPlanPrice;
 
-            return (
-              <div key={c.id} className="chalk-card p-4 space-y-3">
-                <div className="flex justify-between items-center gap-2">
-                  <h3 className="font-bold text-[#f4f7f2]">
-                    #{c.number} — {c.name} ({aptCount} aptos)
-                  </h3>
-                  <div className="flex items-center gap-2">
-                    <select
-                      value={c.billingCycle}
-                      onChange={(e) =>
-                        handleUpdatePricing(c.id, {
-                          billingCycle: e.target.value as "mensal" | "anual",
-                        })
-                      }
-                      className="chalk-input px-2.5 py-1 text-xs"
-                    >
-                      <option value="mensal">Mensal</option>
-                      <option value="anual">Anual</option>
-                    </select>
-                    <button
-                      type="button"
-                      onClick={() => handleGeneratePlatformInvoice(c)}
-                      className="rounded-lg bg-[#f4d35e] text-[#183628] font-bold px-2.5 py-1 text-xs cursor-pointer"
-                    >
-                      + Cobrança
-                    </button>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2 text-xs">
+              return (
+                <div
+                  key={c.id}
+                  className="chalk-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
                   <div>
-                    <label className="block text-[#c2d4c8] mb-1">
-                      Valor/Apto (R$)
-                    </label>
-                    <input
-                      type="number"
-                      step="0.5"
-                      value={c.appFeePerApt}
-                      onChange={(e) =>
-                        handleUpdatePricing(c.id, {
-                          appFeePerApt: parseFloat(e.target.value) || 0,
-                        })
-                      }
-                      className="chalk-input w-full px-3 py-1.5 text-sm"
-                    />
+                    <h4 className="font-bold text-[#f4f7f2]">
+                      #{c.number} — {c.name}
+                    </h4>
+                    <p className="text-xs text-[#c2d4c8]">
+                      Síndico: {c.sindicoName} • Vencimento todo dia{" "}
+                      {cfg.defaultDueDay}
+                    </p>
+                    <p className="text-sm font-extrabold text-[#f4d35e] mt-1">
+                      {c.billingCycle === "anual"
+                        ? `Anual: R$ ${planValue.toFixed(2)}`
+                        : `Mensal: R$ ${planValue.toFixed(2)}`}
+                    </p>
                   </div>
-                  <div>
-                    <label className="block text-[#c2d4c8] mb-1">
-                      Parte R$ 2,50 / Apto
-                    </label>
-                    <input
-                      type="number"
-                      step="0.5"
-                      value={c.sindicoSharePerApt}
-                      onChange={(e) =>
-                        handleUpdatePricing(c.id, {
-                          sindicoSharePerApt: parseFloat(e.target.value) || 0,
-                        })
-                      }
-                      className="chalk-input w-full px-3 py-1.5 text-sm"
-                    />
-                  </div>
-                </div>
 
-                <div className="grid grid-cols-3 gap-2 pt-2 border-t border-white/10 text-xs">
-                  <div className="chalk-card-soft p-2.5">
-                    <p className="text-[#c2d4c8]">Bruto ({c.billingCycle})</p>
-                    <p className="font-extrabold text-sm text-[#f4f7f2]">
-                      R$ {totalBruto.toFixed(2)}
-                    </p>
-                  </div>
-                  <div className="chalk-card-soft p-2.5">
-                    <p className="text-[#c2d4c8]">Repasse R$ 2,50</p>
-                    <p className="font-extrabold text-sm text-[#f4d35e]">
-                      R$ {parteSindico.toFixed(2)}
-                    </p>
-                  </div>
-                  <div className="chalk-card-soft p-2.5">
-                    <p className="text-[#c2d4c8]">Líquido Mínio</p>
-                    <p className="font-extrabold text-sm text-emerald-300">
-                      R$ {liquidoPlataforma.toFixed(2)}
-                    </p>
-                  </div>
+                  <select
+                    value={c.billingCycle}
+                    onChange={(e) =>
+                      updateCondominiumInDb(c.id, {
+                        billingCycle: e.target.value as "mensal" | "anual",
+                      })
+                    }
+                    className="chalk-input px-3 py-2 text-xs font-bold shrink-0"
+                  >
+                    <option value="mensal">Ativar Plano Mensal</option>
+                    <option value="anual">Ativar Plano Anual</option>
+                  </select>
                 </div>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
 
           {/* Histórico de Pagamentos da Plataforma */}
           <div className="space-y-2.5">
             <h3 className="text-base font-extrabold text-[#f4f7f2]">
-              Histórico de Pagamentos do App (Síndicos → Super Admin)
+              Histórico de Pagamentos dos Síndicos
             </h3>
             {invoices.length === 0 && (
               <div className="chalk-card p-4 text-xs text-[#c2d4c8]">
-                Nenhuma cobrança gerada ainda. Clique em &quot;+ Cobrança&quot; em um condomínio acima.
+                Nenhum pagamento de assinatura registrado pelos síndicos ainda.
               </div>
             )}
             {invoices.map((inv) => (
@@ -506,8 +507,8 @@ export function SuperAdminPanel({
                     #{inv.condoNumber} — {inv.condoName} ({inv.monthRef})
                   </p>
                   <p className="text-xs text-[#c2d4c8]">
-                    Bruto: R$ {inv.amount.toFixed(2)} • Líquido Mínio: R${" "}
-                    {inv.netAmount.toFixed(2)}
+                    Valor: R$ {inv.amount.toFixed(2)}
+                    {inv.dueDate ? ` • Venc: ${inv.dueDate}` : ""}
                   </p>
                   {inv.receiptText && (
                     <p className="text-xs text-[#f4d35e] mt-1">

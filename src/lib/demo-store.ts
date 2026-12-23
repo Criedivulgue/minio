@@ -9,6 +9,7 @@ import {
   CondoOccurrence,
   Condominium,
   PaymentRecord,
+  PlatformConfig,
   PlatformInvoice,
   SindicoNote,
   UserProfile,
@@ -25,6 +26,7 @@ export interface MinioState {
   occurrences?: CondoOccurrence[];
   agreements?: CondoAgreement[];
   platformInvoices?: PlatformInvoice[];
+  platformConfig?: PlatformConfig;
   superAdminPixKey?: string;
   aiDailyUsage: Record<string, { date: string; count: number }>;
   totalAiQuestionsAllTime: number;

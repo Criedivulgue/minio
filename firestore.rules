@@ -91,7 +91,7 @@ service cloud.firestore {
 
     match /platform_invoices/{invId} {
       allow read: if isSuperAdmin() || belongsToCondo(resource.data.condoId);
-      allow create: if isSuperAdmin();
+      allow create: if isSuperAdmin() || isSindicoOf(request.resource.data.condoId);
       allow update: if isSuperAdmin() || isSindicoOf(resource.data.condoId);
     }
 

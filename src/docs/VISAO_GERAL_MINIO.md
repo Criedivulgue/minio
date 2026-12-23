@@ -72,9 +72,9 @@ Menu: `Pagamentos` • `Config` • `Financeiro` • `Eventos` • `Planos`
 Conta configurada: `criedivulguee@gmail.com`
 * **Condomínios:** Cria novos condomínios e a primeira conta (Síndico), **ativa/desativa** o aplicativo por condomínio e pode ativar o **Modo Manutenção** com aviso personalizado (exibindo a chave Pix para o síndico regularizar).
 * **Financeiro da Plataforma:**
-  * Cadastra sua **Chave Pix** para receber dos síndicos (`platform_config/global`).
-  * Gerencia a cobrança por apartamento (referência padrão: **R\$ 6,50/apto**, com **R\$ 2,50** de repasse), podendo alternar entre plano **mensal** ou **anual**.
-  * Gera cobranças e acompanha o **histórico de pagamentos** (`platform_invoices`) com confirmação de recebimento.
+  * Cadastra sua **Chave Pix**, o **Valor Fixo do Pagamento Mensal**, o **Valor Fixo do Pagamento Anual** e o **Dia Padrão de Vencimento** (`platform_config/global`), independente da quantidade de apartamentos do condomínio.
+  * Para cada condomínio, apenas define se o plano ativo é **Mensal** ou **Anual** (sem geração manual avulsa de meses).
+  * Acompanha o **histórico de pagamentos** (`platform_invoices`) informados pelos síndicos e confirma o recebimento.
 * **Uso da IA:** Acompanha o total de perguntas respondidas pela IA em tempo real (`ai_usage`).
 
 ---

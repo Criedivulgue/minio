@@ -14,7 +14,7 @@ import {
   resolveUserProfile,
   subscribeAiUsage,
   subscribeCollection,
-  subscribeSuperAdminPixKey,
+  subscribePlatformConfig,
 } from "@/lib/firestore-service";
 import {
   Apartment,
@@ -25,6 +25,7 @@ import {
   CondoOccurrence,
   Condominium,
   PaymentRecord,
+  PlatformConfig,
   PlatformInvoice,
   SindicoNote,
   UserProfile,
@@ -41,6 +42,12 @@ const EMPTY_STATE: MinioState = {
   occurrences: [],
   agreements: [],
   platformInvoices: [],
+  platformConfig: {
+    superAdminPixKey: "",
+    monthlyPlanPrice: 80,
+    annualPlanPrice: 800,
+    defaultDueDay: 10,
+  },
   superAdminPixKey: "",
   aiDailyUsage: {},
   totalAiQuestionsAllTime: 0,
@@ -131,8 +138,12 @@ export default function HomePage() {
           setState((prev) => ({ ...prev, platformInvoices })),
         condoScope
       ),
-      subscribeSuperAdminPixKey((superAdminPixKey) =>
-        setState((prev) => ({ ...prev, superAdminPixKey }))
+      subscribePlatformConfig((platformConfig: PlatformConfig) =>
+        setState((prev) => ({
+          ...prev,
+          platformConfig,
+          superAdminPixKey: platformConfig.superAdminPixKey,
+        }))
       ),
       subscribeAiUsage((aiDailyUsage, totalAiQuestionsAllTime) =>
         setState((prev) => ({

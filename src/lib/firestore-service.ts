@@ -29,6 +29,7 @@ import {
   CondoOccurrence,
   Condominium,
   PaymentRecord,
+  PlatformConfig,
   PlatformInvoice,
   SindicoNote,
   UserProfile,
@@ -292,20 +293,23 @@ export async function recordAiQuestionInDb(
   );
 }
 
-export async function saveSuperAdminPixKey(pixKey: string): Promise<void> {
-  await setDoc(
-    doc(db, "platform_config", "global"),
-    { superAdminPixKey: pixKey },
-    { merge: true }
-  );
+export async function savePlatformConfig(
+  patch: Partial<PlatformConfig>
+): Promise<void> {
+  await setDoc(doc(db, "platform_config", "global"), patch, { merge: true });
 }
 
-export function subscribeSuperAdminPixKey(
-  onData: (pixKey: string) => void
+export function subscribePlatformConfig(
+  onData: (cfg: PlatformConfig) => void
 ): Unsubscribe {
   return onSnapshot(doc(db, "platform_config", "global"), (snap) => {
-    const data = snap.data() as { superAdminPixKey?: string } | undefined;
-    onData(data?.superAdminPixKey || "");
+    const data = snap.data() as Partial<PlatformConfig> | undefined;
+    onData({
+      superAdminPixKey: data?.superAdminPixKey || "",
+      monthlyPlanPrice: data?.monthlyPlanPrice ?? 80,
+      annualPlanPrice: data?.annualPlanPrice ?? 800,
+      defaultDueDay: data?.defaultDueDay ?? 10,
+    });
   });
 }
 

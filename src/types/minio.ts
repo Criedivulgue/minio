@@ -146,15 +146,24 @@ export interface SindicoNote {
   done: boolean;
 }
 
+export interface PlatformConfig {
+  superAdminPixKey: string;
+  monthlyPlanPrice: number;
+  annualPlanPrice: number;
+  defaultDueDay: number;
+}
+
 export interface PlatformInvoice {
   id: string;
   condoId: string;
   condoNumber: string;
   condoName: string;
   monthRef: string;
+  billingCycle?: "mensal" | "anual";
+  dueDate?: string;
   amount: number;
-  sindicoShare: number;
-  netAmount: number;
+  sindicoShare?: number;
+  netAmount?: number;
   status: "pago" | "pendente";
   receiptText?: string;
   paidAt?: string;

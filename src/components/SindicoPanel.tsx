@@ -42,6 +42,7 @@ import {
   createEventInDb,
   createNoteInDb,
   createPaymentInDb,
+  createPlatformInvoiceInDb,
   provisionAuthUser,
   saveUserProfile,
   updateApartmentInDb,
@@ -1487,91 +1488,185 @@ ${condo.sindicoName} — Síndico`;
           </form>
 
           {/* Assinatura do App Mínio (Pagamento ao Super Admin) */}
-          <div className="chalk-card p-4 space-y-3">
-            <h2 className="text-base font-extrabold text-[#f4f7f2]">
-              Assinatura do Aplicativo Mínio (Pagamento ao Super Admin)
-            </h2>
-            <div className="bg-[#142d21] p-3 rounded-xl border border-white/10 flex items-center justify-between gap-2">
-              <div className="min-w-0">
-                <p className="text-[11px] text-[#c2d4c8]">
-                  Chave Pix do Super Admin:
-                </p>
-                <code className="text-xs font-mono font-bold text-[#f4d35e] truncate block">
-                  {state.superAdminPixKey || "Ainda não cadastrada pelo Admin"}
-                </code>
-              </div>
-              {state.superAdminPixKey && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    navigator.clipboard?.writeText(
-                      state.superAdminPixKey || ""
-                    );
-                    setCopiedAdminPix(true);
-                    setTimeout(() => setCopiedAdminPix(false), 2000);
-                  }}
-                  className="shrink-0 px-3 py-1.5 rounded-lg bg-[#f4d35e] text-[#183628] text-xs font-bold cursor-pointer"
-                >
-                  {copiedAdminPix ? "Copiado!" : "Copiar Pix"}
-                </button>
-              )}
-            </div>
+          {(() => {
+            const cfg = state.platformConfig || {
+              superAdminPixKey: state.superAdminPixKey || "",
+              monthlyPlanPrice: 80,
+              annualPlanPrice: 800,
+              defaultDueDay: 10,
+            };
+            const isAnnual = condo.billingCycle === "anual";
+            const planAmount = isAnnual
+              ? cfg.annualPlanPrice
+              : cfg.monthlyPlanPrice;
+            const periodKey = isAnnual ? today.slice(0, 4) : currentMonthRef;
+            const dueStr = `${currentMonthRef}-${String(cfg.defaultDueDay).padStart(2, "0")}`;
+            const currentInvoiceId = `inv-${condo.id}-${periodKey}`;
+            const currentInvoice = myPlatformInvoices.find(
+              (inv) => inv.id === currentInvoiceId || inv.monthRef === periodKey
+            );
 
-            {myPlatformInvoices.length === 0 ? (
-              <p className="text-xs text-[#c2d4c8]">
-                Nenhuma fatura da plataforma emitida até o momento.
-              </p>
-            ) : (
-              <div className="space-y-2">
-                {myPlatformInvoices.map((inv) => (
-                  <div
-                    key={inv.id}
-                    className="chalk-card-soft p-3 space-y-2 text-xs"
-                  >
-                    <div className="flex justify-between items-center">
-                      <span className="font-bold text-[#f4f7f2]">
-                        {inv.monthRef} — Líquido: R$ {inv.netAmount.toFixed(2)}
-                      </span>
-                      <span
-                        className={`px-2 py-0.5 rounded-full font-bold ${
-                          inv.status === "pago"
-                            ? "bg-emerald-500/20 text-emerald-300"
-                            : "bg-amber-400/20 text-amber-200"
-                        }`}
-                      >
-                        {inv.status === "pago" ? "Pago" : "Pendente"}
-                      </span>
-                    </div>
-                    {inv.status !== "pago" && (
-                      <div className="flex gap-2">
-                        <input
-                          type="text"
-                          placeholder="Código/comprovante do Pix"
-                          value={platformReceipt}
-                          onChange={(e) => setPlatformReceipt(e.target.value)}
-                          className="chalk-input flex-1 px-2.5 py-1.5 text-xs"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (!platformReceipt.trim()) return;
-                            updatePlatformInvoiceInDb(inv.id, {
+            return (
+              <div className="chalk-card p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-base font-extrabold text-[#f4f7f2]">
+                    Assinatura do Aplicativo Mínio (Pagamento ao Super Admin)
+                  </h2>
+                  <span className="px-2.5 py-1 rounded-full bg-[#26533e] text-[#f4d35e] text-xs font-extrabold uppercase">
+                    Plano {condo.billingCycle}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 text-xs">
+                  <div className="chalk-card-soft p-2.5">
+                    <p className="text-[#c2d4c8]">Plano</p>
+                    <p className="font-bold text-[#f4f7f2] capitalize">
+                      {condo.billingCycle}
+                    </p>
+                  </div>
+                  <div className="chalk-card-soft p-2.5">
+                    <p className="text-[#c2d4c8]">Valor Fixo</p>
+                    <p className="font-extrabold text-[#f4d35e]">
+                      R$ {planAmount.toFixed(2)}
+                    </p>
+                  </div>
+                  <div className="chalk-card-soft p-2.5">
+                    <p className="text-[#c2d4c8]">Vencimento</p>
+                    <p className="font-bold text-[#f4f7f2]">
+                      Dia {cfg.defaultDueDay}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="bg-[#142d21] p-3 rounded-xl border border-white/10 flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-[11px] text-[#c2d4c8]">
+                      Chave Pix do Super Admin:
+                    </p>
+                    <code className="text-xs font-mono font-bold text-[#f4d35e] truncate block">
+                      {cfg.superAdminPixKey ||
+                        "Ainda não cadastrada pelo Admin"}
+                    </code>
+                  </div>
+                  {cfg.superAdminPixKey && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(cfg.superAdminPixKey);
+                        setCopiedAdminPix(true);
+                        setTimeout(() => setCopiedAdminPix(false), 2000);
+                      }}
+                      className="shrink-0 px-3 py-1.5 rounded-lg bg-[#f4d35e] text-[#183628] text-xs font-bold cursor-pointer"
+                    >
+                      {copiedAdminPix ? "Copiado!" : "Copiar Pix"}
+                    </button>
+                  )}
+                </div>
+
+                {/* Pagamento do período atual (sem duplicidade) */}
+                <div className="chalk-card-soft p-3 space-y-2 text-xs">
+                  <div className="flex justify-between items-center">
+                    <span className="font-bold text-[#f4f7f2]">
+                      Período Atual ({periodKey}) — R$ {planAmount.toFixed(2)}
+                    </span>
+                    <span
+                      className={`px-2 py-0.5 rounded-full font-bold ${
+                        currentInvoice?.status === "pago"
+                          ? "bg-emerald-500/20 text-emerald-300"
+                          : "bg-amber-400/20 text-amber-200"
+                      }`}
+                    >
+                      {currentInvoice?.status === "pago"
+                        ? "Pago"
+                        : currentInvoice?.receiptText
+                          ? "Aguardando confirmação"
+                          : "Pendente"}
+                    </span>
+                  </div>
+
+                  {currentInvoice?.receiptText && (
+                    <p className="text-[11px] text-[#f4d35e]">
+                      Comprovante enviado: {currentInvoice.receiptText}
+                    </p>
+                  )}
+
+                  {currentInvoice?.status !== "pago" && (
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        placeholder="Código/comprovante do Pix"
+                        value={platformReceipt}
+                        onChange={(e) => setPlatformReceipt(e.target.value)}
+                        className="chalk-input flex-1 px-2.5 py-1.5 text-xs"
+                      />
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (!platformReceipt.trim()) return;
+                          if (currentInvoice) {
+                            await updatePlatformInvoiceInDb(
+                              currentInvoice.id,
+                              {
+                                receiptText: platformReceipt.trim(),
+                                paidAt: today,
+                              }
+                            );
+                          } else {
+                            await createPlatformInvoiceInDb({
+                              id: currentInvoiceId,
+                              condoId: condo.id,
+                              condoNumber: condo.number,
+                              condoName: condo.name,
+                              monthRef: periodKey,
+                              billingCycle: condo.billingCycle,
+                              dueDate: dueStr,
+                              amount: planAmount,
+                              status: "pendente",
                               receiptText: platformReceipt.trim(),
                               paidAt: today,
                             });
-                            setPlatformReceipt("");
-                          }}
-                          className="px-3 py-1.5 rounded-lg bg-emerald-400 text-[#142d21] font-bold cursor-pointer"
+                          }
+                          setPlatformReceipt("");
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-emerald-400 text-[#142d21] font-bold cursor-pointer"
+                      >
+                        Informar Pix
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {myPlatformInvoices.length > 0 && (
+                  <div className="space-y-1.5 pt-1 border-t border-white/10">
+                    <p className="text-[11px] font-bold text-[#c2d4c8]">
+                      Histórico de Pagamentos do App:
+                    </p>
+                    {myPlatformInvoices.map((inv) => (
+                      <div
+                        key={inv.id}
+                        className="flex items-center justify-between text-[11px] text-[#c2d4c8]"
+                      >
+                        <span>
+                          {inv.monthRef} — R$ {inv.amount.toFixed(2)}
+                        </span>
+                        <span
+                          className={
+                            inv.status === "pago"
+                              ? "text-emerald-300 font-bold"
+                              : "text-amber-200"
+                          }
                         >
-                          Informar Pix
-                        </button>
+                          {inv.status === "pago"
+                            ? `Pago (${inv.confirmedAt || inv.paidAt || ""})`
+                            : "Pendente"}
+                        </span>
                       </div>
-                    )}
+                    ))}
                   </div>
-                ))}
+                )}
               </div>
-            )}
-          </div>
+            );
+          })()}
         </div>
       )}
 
