@@ -202,7 +202,9 @@ export function SindicoPanel({
   );
 
   const originUrl =
-    typeof window !== "undefined" ? window.location.origin : "https://minio.app";
+    typeof window !== "undefined"
+      ? window.location.origin
+      : "https://cminio.com.br";
 
   const inviteLetter = `OFÍCIO DE BOAS-VINDAS — ${condo.name.toUpperCase()} (Condomínio #${condo.number})
 

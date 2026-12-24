@@ -75,6 +75,14 @@ export interface PaymentRecord {
   agreementId?: string;
 }
 
+export interface BudgetAgainstReason {
+  uid: string;
+  apartmentNumber: string;
+  residentName: string;
+  reason: string;
+  at: string;
+}
+
 export interface BudgetProposal {
   id: string;
   condoId: string;
@@ -85,6 +93,7 @@ export interface BudgetProposal {
   votesFor: number;
   votesAgainst: number;
   votedBy?: Record<string, "for" | "against">;
+  againstReasons?: BudgetAgainstReason[];
   status: "aberto" | "aprovado" | "rejeitado";
 }
 

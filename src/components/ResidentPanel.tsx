@@ -71,6 +71,10 @@ export function ResidentPanel({
   const [occTitle, setOccTitle] = useState("");
   const [occDesc, setOccDesc] = useState("");
   const [occMsg, setOccMsg] = useState("");
+  const [againstBudget, setAgainstBudget] = useState<BudgetProposal | null>(
+    null
+  );
+  const [againstReason, setAgainstReason] = useState("");
 
   const navItems: NavItem[] = [
     { id: "home", label: "Home", icon: <Home className="w-5 h-5" /> },
@@ -183,17 +187,33 @@ export function ResidentPanel({
 
   async function handleVoteBudget(
     budget: BudgetProposal,
-    vote: "for" | "against"
+    vote: "for" | "against",
+    reason?: string
   ) {
     const voterKey = user.uid;
     const currentVotes = budget.votedBy || {};
     if (currentVotes[voterKey]) return;
+
+    const nextReasons =
+      vote === "against" && reason
+        ? [
+            ...(budget.againstReasons || []),
+            {
+              uid: user.uid,
+              apartmentNumber: user.apartmentNumber || "101",
+              residentName: user.name,
+              reason: reason.trim(),
+              at: new Date().toLocaleString("pt-BR"),
+            },
+          ]
+        : budget.againstReasons;
 
     await updateBudgetInDb(budget.id, {
       votesFor: vote === "for" ? budget.votesFor + 1 : budget.votesFor,
       votesAgainst:
         vote === "against" ? budget.votesAgainst + 1 : budget.votesAgainst,
       votedBy: { ...currentVotes, [voterKey]: vote },
+      ...(nextReasons ? { againstReasons: nextReasons } : {}),
     });
   }
 
@@ -868,7 +888,10 @@ export function ResidentPanel({
                           </button>
                           <button
                             type="button"
-                            onClick={() => handleVoteBudget(b, "against")}
+                            onClick={() => {
+                              setAgainstBudget(b);
+                              setAgainstReason("");
+                            }}
                             className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-500/20 text-rose-300 font-bold cursor-pointer"
                           >
                             <ThumbsDown className="w-3.5 h-3.5" /> Contra
@@ -877,10 +900,78 @@ export function ResidentPanel({
                       )
                     )}
                   </div>
+                  {b.againstReasons && b.againstReasons.length > 0 && (
+                    <div className="bg-[#142d21] rounded-xl p-2.5 border border-white/10 space-y-1 max-h-28 overflow-y-auto text-[11px]">
+                      <p className="font-bold text-rose-300">
+                        Justificativas dos votos contrários:
+                      </p>
+                      {b.againstReasons.map((r, idx) => (
+                        <p key={idx} className="text-[#c2d4c8]">
+                          <strong className="text-[#f4f7f2]">
+                            Apto {r.apartmentNumber}:
+                          </strong>{" "}
+                          {r.reason}
+                        </p>
+                      ))}
+                    </div>
+                  )}
                 </div>
               );
             })}
           </div>
+
+          {againstBudget && (
+            <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+              <div className="chalk-card w-full max-w-md p-5 space-y-3">
+                <h3 className="text-base font-extrabold text-[#f4f7f2]">
+                  Justificar Voto Contra — {againstBudget.title}
+                </h3>
+                <p className="text-xs text-[#c2d4c8]">
+                  Informe o motivo para ajudar o Síndico a avaliar alternativas
+                  ou novos orçamentos.
+                </p>
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!againstReason.trim()) return;
+                    await handleVoteBudget(
+                      againstBudget,
+                      "against",
+                      againstReason
+                    );
+                    setAgainstBudget(null);
+                    setAgainstReason("");
+                  }}
+                  className="space-y-3"
+                >
+                  <textarea
+                    required
+                    rows={3}
+                    value={againstReason}
+                    onChange={(e) => setAgainstReason(e.target.value)}
+                    placeholder="Escreva sua justificativa..."
+                    className="chalk-input w-full px-3 py-2 text-sm"
+                  />
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setAgainstBudget(null)}
+                      className="flex-1 rounded-xl bg-white/10 text-white py-2 text-sm font-semibold cursor-pointer"
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={!againstReason.trim()}
+                      className="flex-1 rounded-xl bg-rose-500 text-white py-2 text-sm font-extrabold cursor-pointer disabled:opacity-40"
+                    >
+                      Confirmar Voto Contra
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          )}
 
           <div className="space-y-3">
             <h2 className="text-lg font-extrabold text-[#f4f7f2]">

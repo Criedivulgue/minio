@@ -24,7 +24,7 @@ Seu objetivo principal é resolver a gestão do dia a dia com baixo custo e zero
 1. O **Super Admin** cadastra o condomínio (com número único fixo, ex: `1042`) e cria a primeira conta, que é a do **Síndico** (com e-mail e senha inicial).
 2. O **Síndico** configura o condomínio (foto da fachada, chave Pix, link do grupo do WhatsApp, valor mensal, vencimento e apartamentos).
 3. O Síndico usa o **Ofício de Boas-Vindas** (modelo pronto no painel, com botões de **Copiar Link**, **Enviar no WhatsApp** e **Copiar Ofício**) e entrega aos moradores convidando-os para o grupo do WhatsApp, explicando as vantagens de **transparência, organização e segurança**.
-4. O link do Mínio (ex: `https://minio--cminio.us-east4.hosted.app/?condo=1042`) fica **fixado no topo do grupo do WhatsApp**.
+4. O link do Mínio (ex: `https://cminio.com.br/?condo=1042`) fica **fixado no topo do grupo do WhatsApp**.
 5. Ao abrir o link, a **foto** e o **número único do condomínio** já aparecem fixos na tela de login. O morador entra apenas com **E-mail e Senha** (sem login Google, facilitando para moradores com e-mails antigos), contando também com a opção **Esqueci minha senha**.
 
 ---
@@ -95,7 +95,7 @@ Conta configurada: `criedivulguee@gmail.com`
   * **Regras de Segurança:** Publicadas via `firebase.json`, `firestore.rules` (isolamento por condomínio, bloqueio de deleção de apartamentos e acesso do Super Admin) e `storage.rules` (leitura pública apenas da capa `cover-*` para a tela de login).
 * **Deploy e Repositório:**
   * GitHub: `https://github.com/Criedivulgue/minio.git` (branch `main`).
-  * Hospedagem: **Firebase App Hosting** (`https://minio--cminio.us-east4.hosted.app`), configurado via `apphosting.yaml`.
+  * Hospedagem: **Firebase App Hosting** (`https://cminio.com.br`), configurado via `apphosting.yaml`.
 
 ### Mapa de Arquivos Principais
 * `src/app/page.tsx` — Orquestração de autenticação, listeners em tempo real do Firestore, tela de manutenção/bloqueio e roteamento por perfil.
