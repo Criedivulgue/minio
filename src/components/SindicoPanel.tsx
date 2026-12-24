@@ -1004,13 +1004,19 @@ ${condo.sindicoName} — Síndico`;
 
           {/* Quadro de Recados na Home dos Moradores */}
           <div className="chalk-card p-4 space-y-2.5">
-            <h3 className="font-bold text-[#f4f7f2] flex items-center gap-2">
-              <Megaphone className="w-4 h-4 text-[#f4d35e]" />
-              Quadro de Recados (Fixado na Home dos Moradores)
-            </h3>
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="font-bold text-[#f4f7f2] flex items-center gap-2">
+                <Megaphone className="w-4 h-4 text-[#f4d35e]" />
+                Quadro de Recados (Fixado na Home dos Moradores)
+              </h3>
+              <span className="text-[11px] text-[#c2d4c8] shrink-0">
+                {noticeText.length}/200
+              </span>
+            </div>
             <textarea
               value={noticeText}
-              onChange={(e) => setNoticeText(e.target.value)}
+              maxLength={200}
+              onChange={(e) => setNoticeText(e.target.value.slice(0, 200))}
               placeholder="Ex: Limpeza da caixa d'água amanhã às 8h. Evite desperdício."
               className="chalk-input w-full px-3 py-2 text-sm"
               rows={2}
@@ -1023,7 +1029,7 @@ ${condo.sindicoName} — Síndico`;
                 type="button"
                 onClick={async () => {
                   await updateCondoField({
-                    noticeBoard: noticeText.trim(),
+                    noticeBoard: noticeText.trim().slice(0, 200),
                     noticeUpdatedAt: today,
                   });
                   setNoticeSavedMsg("Recado publicado na Home dos moradores!");
