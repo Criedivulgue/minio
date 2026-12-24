@@ -8,6 +8,7 @@ import {
 } from "firebase/auth";
 import {
   collection,
+  deleteDoc,
   doc,
   getDoc,
   getDocs,
@@ -174,6 +175,31 @@ export async function updateCondominiumInDb(
   patch: Partial<Condominium>
 ): Promise<void> {
   await updateDoc(doc(db, "condominiums", condoId), patch);
+}
+
+export async function deleteCondominiumCascadeInDb(
+  condoId: string
+): Promise<void> {
+  const relatedCollections = [
+    "apartments",
+    "payments",
+    "budgets",
+    "events",
+    "documents",
+    "notes",
+    "occurrences",
+    "agreements",
+    "platform_invoices",
+    "users",
+  ];
+
+  for (const colName of relatedCollections) {
+    const q = query(collection(db, colName), where("condoId", "==", condoId));
+    const snaps = await getDocs(q);
+    await Promise.all(snaps.docs.map((d) => deleteDoc(d.ref)));
+  }
+
+  await deleteDoc(doc(db, "condominiums", condoId));
 }
 
 export async function createApartmentInDb(apt: Apartment): Promise<void> {

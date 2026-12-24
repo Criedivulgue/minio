@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import {
+  AlertTriangle,
   Bot,
   Building2,
   CheckCircle2,
@@ -9,12 +10,14 @@ import {
   PlusCircle,
   Power,
   Shield,
+  Trash2,
   Wrench,
 } from "lucide-react";
 import { InstagramShell, NavItem } from "@/components/InstagramShell";
 import { MinioState } from "@/lib/demo-store";
 import {
   createCondominiumInDb,
+  deleteCondominiumCascadeInDb,
   provisionAuthUser,
   savePlatformConfig,
   saveUserProfile,
@@ -63,6 +66,9 @@ export function SuperAdminPanel({
   );
   const [dueDayInput, setDueDayInput] = useState(String(cfg.defaultDueDay));
   const [cfgSavedMsg, setCfgSavedMsg] = useState("");
+  const [deletingCondo, setDeletingCondo] = useState<Condominium | null>(null);
+  const [confirmDeleteText, setConfirmDeleteText] = useState("");
+  const [isDeleting, setIsDeleting] = useState(false);
 
   useEffect(() => {
     setPixInput(cfg.superAdminPixKey);
@@ -332,6 +338,19 @@ export function SuperAdminPanel({
                         <Power className="w-3.5 h-3.5" />
                         {c.isActive ? "Ativo" : "Desativado"}
                       </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDeletingCondo(c);
+                          setConfirmDeleteText("");
+                        }}
+                        title="Excluir condomínio permanentemente"
+                        className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold bg-rose-500/15 text-rose-300 border border-rose-400/30 hover:bg-rose-500/25 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        Excluir
+                      </button>
                     </div>
                   </div>
 
@@ -558,6 +577,66 @@ export function SuperAdminPanel({
               <span className="text-2xl font-extrabold text-[#f4d35e]">
                 {state.totalAiQuestionsAllTime}
               </span>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Modal de PERIGO para exclusão de condomínio */}
+      {deletingCondo && (
+        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+          <div className="chalk-card w-full max-w-md p-5 space-y-4 border border-rose-400/50">
+            <div className="flex items-center gap-2 text-rose-300 font-extrabold text-base">
+              <AlertTriangle className="w-5 h-5 shrink-0" />
+              <span>PERIGO: Excluir Condomínio #{deletingCondo.number}</span>
+            </div>
+            <p className="text-xs text-[#c2d4c8] leading-relaxed">
+              Esta ação é <strong className="text-rose-300">irreversível</strong>{" "}
+              e apagará permanentemente o condomínio{" "}
+              <strong className="text-[#f4f7f2]">{deletingCondo.name}</strong>{" "}
+              e todos os seus registros (apartamentos, pagamentos, orçamentos,
+              eventos, documentos, planos, ocorrências, acordos e faturas).
+            </p>
+            <div>
+              <label className="block text-xs font-semibold text-[#f4d35e] mb-1">
+                Para confirmar, digite o número do condomínio (
+                {deletingCondo.number}):
+              </label>
+              <input
+                type="text"
+                value={confirmDeleteText}
+                onChange={(e) => setConfirmDeleteText(e.target.value)}
+                placeholder={deletingCondo.number}
+                className="chalk-input w-full px-3 py-2 text-sm font-bold"
+              />
+            </div>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setDeletingCondo(null)}
+                disabled={isDeleting}
+                className="flex-1 rounded-xl bg-white/10 text-white py-2.5 text-sm font-semibold cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={
+                  isDeleting ||
+                  confirmDeleteText.trim() !== deletingCondo.number.trim()
+                }
+                onClick={async () => {
+                  setIsDeleting(true);
+                  try {
+                    await deleteCondominiumCascadeInDb(deletingCondo.id);
+                    setDeletingCondo(null);
+                  } finally {
+                    setIsDeleting(false);
+                  }
+                }}
+                className="flex-1 rounded-xl bg-rose-600 text-white py-2.5 text-sm font-extrabold cursor-pointer disabled:opacity-40"
+              >
+                {isDeleting ? "Excluindo..." : "Excluir Permanentemente"}
+              </button>
             </div>
           </div>
         </div>

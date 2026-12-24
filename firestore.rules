@@ -36,7 +36,7 @@ service cloud.firestore {
     match /apartments/{aptId} {
       allow read: if belongsToCondo(resource.data.condoId);
       allow create, update: if isSindicoOf(request.resource.data.condoId);
-      allow delete: if false; // Regra do Mínio: nunca deletar apartamentos
+      allow delete: if isSuperAdmin(); // Síndico nunca deleta apartamentos; apenas Super Admin em exclusão total
     }
 
     match /payments/{payId} {
@@ -63,7 +63,7 @@ service cloud.firestore {
     match /documents/{docId} {
       allow read: if belongsToCondo(resource.data.condoId);
       allow create, update: if isSindicoOf(request.resource.data.condoId);
-      allow delete: if false; // Documentos não podem ser excluídos, apenas versionados
+      allow delete: if isSuperAdmin(); // Síndico não exclui documentos; apenas Super Admin em exclusão do condomínio
     }
 
     match /notes/{noteId} {
@@ -93,6 +93,7 @@ service cloud.firestore {
       allow read: if isSuperAdmin() || belongsToCondo(resource.data.condoId);
       allow create: if isSuperAdmin() || isSindicoOf(request.resource.data.condoId);
       allow update: if isSuperAdmin() || isSindicoOf(resource.data.condoId);
+      allow delete: if isSuperAdmin();
     }
 
     match /ai_usage/{usageId} {
