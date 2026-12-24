@@ -171,6 +171,56 @@ export default function HomePage() {
     };
   }, [user]);
 
+  const activeCondo = user
+    ? state.condominiums.find(
+        (c) => c.id === user.condoId || c.number === user.condoNumber
+      )
+    : undefined;
+
+  const usingTempSindicoEmail =
+    user?.role === "sindico" &&
+    user.email.toLowerCase().endsWith("@cminio.com.br");
+
+  const isSindicoOnboardingJustFinished =
+    user?.role === "sindico" &&
+    Boolean(activeCondo) &&
+    !activeCondo?.sindicoOnboardingDone &&
+    !showOnboardingComplete &&
+    !usingTempSindicoEmail &&
+    Boolean(activeCondo?.pixKey?.trim()) &&
+    Boolean(activeCondo?.whatsappGroupUrl?.trim()) &&
+    state.apartments.some((a) => a.condoId === activeCondo?.id) &&
+    state.payments.some((p) => p.condoId === activeCondo?.id) &&
+    (["financeiro", "eventos", "planos"] as const).every((t) =>
+      visitedSindicoTabs.includes(t)
+    );
+
+  useEffect(() => {
+    if (isSindicoOnboardingJustFinished && activeCondo) {
+      setShowOnboardingComplete(true);
+      updateCondominiumInDb(activeCondo.id, { sindicoOnboardingDone: true });
+    }
+  }, [isSindicoOnboardingJustFinished, activeCondo]);
+
+  const isResidentOnboardingJustFinished =
+    user?.role === "residente" &&
+    Boolean(activeCondo) &&
+    !user.residentOnboardingDone &&
+    !showResidentOnboardingComplete &&
+    (["conta", "eventos", "despesas", "estatuto"] as const).every((t) =>
+      visitedResidentTabs.includes(t)
+    );
+
+  useEffect(() => {
+    if (isResidentOnboardingJustFinished && user?.email) {
+      setShowResidentOnboardingComplete(true);
+      setUser((prev) =>
+        prev ? { ...prev, residentOnboardingDone: true } : prev
+      );
+      updateUserProfile(user.email, { residentOnboardingDone: true });
+    }
+  }, [isResidentOnboardingJustFinished, user?.email]);
+
   async function handleLogout() {
     await signOut(auth);
     setUser(null);
@@ -193,10 +243,6 @@ export default function HomePage() {
       />
     );
   }
-
-  const activeCondo = state.condominiums.find(
-    (c) => c.id === user.condoId || c.number === user.condoNumber
-  );
 
   if (user.role !== "super_admin" && activeCondo && !activeCondo.isActive) {
     return (
@@ -325,50 +371,6 @@ export default function HomePage() {
       prev.includes(tab) ? prev : [...prev, tab]
     );
   }
-
-  const usingTempSindicoEmail =
-    user?.role === "sindico" &&
-    user.email.toLowerCase().endsWith("@cminio.com.br");
-
-  const isSindicoOnboardingJustFinished =
-    user?.role === "sindico" &&
-    Boolean(activeCondo) &&
-    !activeCondo?.sindicoOnboardingDone &&
-    !showOnboardingComplete &&
-    !usingTempSindicoEmail &&
-    Boolean(activeCondo?.pixKey?.trim()) &&
-    Boolean(activeCondo?.whatsappGroupUrl?.trim()) &&
-    state.apartments.some((a) => a.condoId === activeCondo?.id) &&
-    state.payments.some((p) => p.condoId === activeCondo?.id) &&
-    (["financeiro", "eventos", "planos"] as const).every((t) =>
-      visitedSindicoTabs.includes(t)
-    );
-
-  useEffect(() => {
-    if (isSindicoOnboardingJustFinished && activeCondo) {
-      setShowOnboardingComplete(true);
-      updateCondominiumInDb(activeCondo.id, { sindicoOnboardingDone: true });
-    }
-  }, [isSindicoOnboardingJustFinished, activeCondo]);
-
-  const isResidentOnboardingJustFinished =
-    user?.role === "residente" &&
-    Boolean(activeCondo) &&
-    !user.residentOnboardingDone &&
-    !showResidentOnboardingComplete &&
-    (["conta", "eventos", "despesas", "estatuto"] as const).every((t) =>
-      visitedResidentTabs.includes(t)
-    );
-
-  useEffect(() => {
-    if (isResidentOnboardingJustFinished && user?.email) {
-      setShowResidentOnboardingComplete(true);
-      setUser((prev) =>
-        prev ? { ...prev, residentOnboardingDone: true } : prev
-      );
-      updateUserProfile(user.email, { residentOnboardingDone: true });
-    }
-  }, [isResidentOnboardingJustFinished, user?.email]);
 
   let sindicoOnboarding: OnboardingGuideConfig | undefined;
   if (user.role === "sindico" && activeCondo) {
