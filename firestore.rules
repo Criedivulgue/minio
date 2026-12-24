@@ -30,7 +30,7 @@ service cloud.firestore {
 
     match /users/{email} {
       allow read: if isSignedIn();
-      allow write: if isSuperAdmin() || (isSignedIn() && userProfile().role == 'sindico');
+      allow write: if isSuperAdmin() || (isSignedIn() && userProfile().role == 'sindico') || (isSignedIn() && request.auth.token.email == email);
     }
 
     match /apartments/{aptId} {

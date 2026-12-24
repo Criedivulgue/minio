@@ -6,7 +6,9 @@ import {
   Bot,
   Building2,
   CheckCircle2,
+  Copy,
   DollarSign,
+  MessageCircle,
   PlusCircle,
   Power,
   Shield,
@@ -71,6 +73,28 @@ export function SuperAdminPanel({
   const [deletingCondo, setDeletingCondo] = useState<Condominium | null>(null);
   const [confirmDeleteText, setConfirmDeleteText] = useState("");
   const [isDeleting, setIsDeleting] = useState(false);
+  const [copiedInviteId, setCopiedInviteId] = useState<string | null>(null);
+
+  function suggestSindicoEmail(fullName: string): string {
+    const tokens = fullName
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, "")
+      .trim()
+      .split(/\s+/)
+      .filter((t) => t && !["sr", "sra", "dr", "dra"].includes(t));
+    const first = tokens[0] || "";
+    return first ? `sindicancia${first}@cminio.com.br` : "";
+  }
+
+  function buildSindicoInviteText(c: Condominium): string {
+    const baseUrl =
+      typeof window !== "undefined"
+        ? window.location.origin
+        : "https://cminio.com.br";
+    return `Olá, ${c.sindicoName}! Seu condomínio *${c.name} (#${c.number})* já está cadastrado no *CMINIO*.\n\n• Acesse pelo link: ${baseUrl}/?condo=${c.number}\n• E-mail temporário de acesso: ${c.sindicoEmail}\n• Atenção: este e-mail e a senha inicial são temporários — altere ambos logo no primeiro acesso na aba Config.\n\nAo entrar pela primeira vez, um guia passo a passo vai conduzir você nas configurações iniciais!`;
+  }
 
   useEffect(() => {
     setPixInput(cfg.superAdminPixKey);
@@ -240,12 +264,21 @@ export function SuperAdminPanel({
                 type="text"
                 placeholder="Nome do Síndico"
                 value={sindicoName}
-                onChange={(e) => setSindicoName(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setSindicoName(val);
+                  if (
+                    !sindicoEmail ||
+                    sindicoEmail.endsWith("@cminio.com.br")
+                  ) {
+                    setSindicoEmail(suggestSindicoEmail(val));
+                  }
+                }}
                 className="chalk-input px-3 py-2 text-sm"
               />
               <input
                 type="email"
-                placeholder="E-mail de login do Síndico"
+                placeholder="E-mail temporário (ex: sindicancianome@cminio.com.br)"
                 value={sindicoEmail}
                 onChange={(e) => setSindicoEmail(e.target.value)}
                 className="chalk-input px-3 py-2 text-sm"
@@ -315,6 +348,33 @@ export function SuperAdminPanel({
                       <p className="text-[11px] text-[#c2d4c8] mt-1">
                         Link direto: <code>/?condo={c.number}</code>
                       </p>
+                      <div className="flex flex-wrap gap-2 mt-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard?.writeText(
+                              buildSindicoInviteText(c)
+                            );
+                            setCopiedInviteId(c.id);
+                            setTimeout(() => setCopiedInviteId(null), 2000);
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#26533e] text-[#f4d35e] text-[11px] font-bold cursor-pointer"
+                        >
+                          <Copy className="w-3 h-3" />
+                          {copiedInviteId === c.id
+                            ? "Convite Copiado!"
+                            : "Copiar Convite do Síndico"}
+                        </button>
+                        <a
+                          href={`https://wa.me/?text=${encodeURIComponent(buildSindicoInviteText(c))}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#25D366] text-[#0b2617] text-[11px] font-bold"
+                        >
+                          <MessageCircle className="w-3 h-3" />
+                          Chamar no WhatsApp
+                        </a>
+                      </div>
                     </div>
 
                     <div className="flex gap-2 shrink-0">

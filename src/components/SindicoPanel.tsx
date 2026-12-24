@@ -2,6 +2,11 @@
 
 import React, { useState } from "react";
 import {
+  sendPasswordResetEmail,
+  updatePassword,
+  verifyBeforeUpdateEmail,
+} from "firebase/auth";
+import {
   CalendarPlus,
   Check,
   CheckCircle2,
@@ -12,6 +17,7 @@ import {
   EyeOff,
   FileText,
   Home,
+  Lock,
   Megaphone,
   MessageCircle,
   MessageSquareWarning,
@@ -27,6 +33,7 @@ import {
 } from "lucide-react";
 import { InstagramShell, NavItem } from "@/components/InstagramShell";
 import { MonthlyCashSummary } from "@/components/MonthlyCashSummary";
+import { auth } from "@/lib/firebase";
 import { MinioState } from "@/lib/demo-store";
 import {
   buildAgreementDocumentText,
@@ -66,6 +73,8 @@ interface SindicoPanelProps {
   user: UserProfile;
   condo: Condominium;
   state: MinioState;
+  activeTab?: string;
+  onTabChange?: (tab: string) => void;
   onLogout: () => void;
 }
 
@@ -73,9 +82,16 @@ export function SindicoPanel({
   user,
   condo,
   state,
+  activeTab: controlledTab,
+  onTabChange,
   onLogout,
 }: SindicoPanelProps) {
-  const [activeTab, setActiveTab] = useState("home");
+  const [internalTab, setInternalTab] = useState("home");
+  const activeTab = controlledTab ?? internalTab;
+  const setActiveTab = (tab: string) => {
+    setInternalTab(tab);
+    onTabChange?.(tab);
+  };
 
   const [aptNumber, setAptNumber] = useState("");
   const [residentType, setResidentType] = useState<
@@ -153,6 +169,10 @@ export function SindicoPanel({
   const [editResidentEmail, setEditResidentEmail] = useState("");
   const [noticeText, setNoticeText] = useState(condo.noticeBoard || "");
   const [noticeSavedMsg, setNoticeSavedMsg] = useState("");
+  const [newEmailInput, setNewEmailInput] = useState("");
+  const [emailMsg, setEmailMsg] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [passMsg, setPassMsg] = useState("");
 
   const navItems: NavItem[] = [
     { id: "home", label: "Pagamentos", icon: <Home className="w-5 h-5" /> },
@@ -882,6 +902,103 @@ ${condo.sindicoName} — Síndico`;
                 onChange={handleImageUpload}
                 className="text-xs text-[#c2d4c8] file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-[#f4d35e] file:text-[#183628] file:font-bold cursor-pointer"
               />
+            </div>
+
+            <div className="pt-3 border-t border-white/10 space-y-2.5">
+              <p className="text-xs font-bold text-[#f4d35e] flex items-center gap-1.5">
+                <Lock className="w-3.5 h-3.5" />
+                Alterar E-mail e Senha Temporários de Acesso
+              </p>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <input
+                  type="email"
+                  value={newEmailInput}
+                  onChange={(e) => setNewEmailInput(e.target.value)}
+                  placeholder={`Novo e-mail real (atual: ${user.email})`}
+                  className="chalk-input flex-1 px-3 py-2 text-xs"
+                />
+                <button
+                  type="button"
+                  onClick={async () => {
+                    setEmailMsg("");
+                    const clean = newEmailInput.trim().toLowerCase();
+                    if (!clean || !clean.includes("@")) {
+                      setEmailMsg("Informe um e-mail válido.");
+                      return;
+                    }
+                    if (clean.endsWith("@cminio.com.br")) {
+                      setEmailMsg(
+                        "Informe um e-mail pessoal real (não é permitido usar @cminio.com.br)."
+                      );
+                      return;
+                    }
+                    try {
+                      if (auth.currentUser) {
+                        await verifyBeforeUpdateEmail(auth.currentUser, clean);
+                        await updateCondominiumInDb(condo.id, {
+                          sindicoEmail: clean,
+                        });
+                        await saveUserProfile({
+                          ...user,
+                          email: clean,
+                        });
+                        setNewEmailInput("");
+                        setEmailMsg(
+                          `Enviamos um link de confirmação para ${clean}. Clique nele para concluir a troca!`
+                        );
+                      }
+                    } catch {
+                      setEmailMsg(
+                        "Por segurança, saia e entre novamente antes de trocar o e-mail."
+                      );
+                    }
+                  }}
+                  className="rounded-xl bg-[#26533e] text-[#f4d35e] border border-[#f4d35e]/30 font-bold px-3.5 py-2 text-xs cursor-pointer shrink-0"
+                >
+                  Atualizar E-mail
+                </button>
+              </div>
+              {emailMsg && (
+                <p className="text-xs text-emerald-300">{emailMsg}</p>
+              )}
+
+              <div className="flex flex-col sm:flex-row gap-2">
+                <input
+                  type="password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="Nova senha (mín. 6 caracteres)"
+                  className="chalk-input flex-1 px-3 py-2 text-xs"
+                />
+                <button
+                  type="button"
+                  onClick={async () => {
+                    setPassMsg("");
+                    if (newPassword.length < 6) {
+                      setPassMsg("A nova senha deve ter pelo menos 6 caracteres.");
+                      return;
+                    }
+                    try {
+                      if (auth.currentUser) {
+                        await updatePassword(auth.currentUser, newPassword);
+                        setNewPassword("");
+                        setPassMsg("Senha alterada com sucesso!");
+                      }
+                    } catch {
+                      if (user.email) {
+                        await sendPasswordResetEmail(auth, user.email);
+                        setPassMsg(
+                          `Enviamos um link de alteração de senha para ${user.email}.`
+                        );
+                      }
+                    }
+                  }}
+                  className="rounded-xl bg-[#26533e] text-[#f4d35e] border border-[#f4d35e]/30 font-bold px-3.5 py-2 text-xs cursor-pointer shrink-0"
+                >
+                  Alterar Senha
+                </button>
+              </div>
+              {passMsg && <p className="text-xs text-emerald-300">{passMsg}</p>}
             </div>
           </div>
 

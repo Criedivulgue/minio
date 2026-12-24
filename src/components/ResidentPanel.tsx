@@ -24,8 +24,10 @@ import { MonthlyCashSummary } from "@/components/MonthlyCashSummary";
 import { MinioState } from "@/lib/demo-store";
 import {
   buildAgreementDocumentText,
+  buildOfficialDocTemplate,
   downloadTextFile,
   OFFICIAL_DOC_LABELS,
+  OFFICIAL_DOC_OPTIONS,
 } from "@/lib/doc-templates";
 import {
   createOccurrenceInDb,
@@ -48,6 +50,8 @@ interface ResidentPanelProps {
   user: UserProfile;
   condo: Condominium;
   state: MinioState;
+  activeTab?: string;
+  onTabChange?: (tab: string) => void;
   onLogout: () => void;
 }
 
@@ -55,9 +59,16 @@ export function ResidentPanel({
   user,
   condo,
   state,
+  activeTab: controlledTab,
+  onTabChange,
   onLogout,
 }: ResidentPanelProps) {
-  const [activeTab, setActiveTab] = useState("home");
+  const [internalTab, setInternalTab] = useState("home");
+  const activeTab = controlledTab ?? internalTab;
+  const setActiveTab = (tab: string) => {
+    setInternalTab(tab);
+    onTabChange?.(tab);
+  };
   const [selectedPayment, setSelectedPayment] = useState<PaymentRecord | null>(
     null
   );
@@ -1093,6 +1104,51 @@ export function ResidentPanel({
               )}
             </div>
           ))}
+
+          {OFFICIAL_DOC_OPTIONS.filter(
+            (opt) => !officialDocs.some((d) => d.category === opt.value)
+          ).map((opt) => {
+            const activeApts = state.apartments.filter(
+              (a) => a.condoId === condo.id && !a.hidden
+            );
+            return (
+              <div
+                key={`default-${opt.value}`}
+                className="chalk-card p-4 flex items-center justify-between gap-3 border-dashed border-white/25"
+              >
+                <div className="flex items-start gap-3">
+                  <FileText className="w-5 h-5 text-[#c2d4c8] shrink-0 mt-0.5" />
+                  <div>
+                    <span className="inline-block text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/10 text-[#c2d4c8] font-bold mb-1">
+                      Modelo Padrão
+                    </span>
+                    <h3 className="font-bold text-sm text-[#f4f7f2]">
+                      {opt.label}
+                    </h3>
+                    <p className="text-xs text-[#c2d4c8]">
+                      Documento padrão do CMINIO disponível automaticamente até
+                      o(a) Síndico(a) publicar uma versão personalizada.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const tpl = buildOfficialDocTemplate(
+                      opt.value,
+                      condo,
+                      activeApts
+                    );
+                    downloadTextFile(tpl.filename, tpl.content);
+                  }}
+                  className="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#26533e] hover:bg-[#2f664c] text-xs font-bold text-[#f4d35e] cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Baixar
+                </button>
+              </div>
+            );
+          })}
         </div>
       )}
     </InstagramShell>

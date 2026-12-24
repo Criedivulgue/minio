@@ -88,6 +88,14 @@ export async function saveUserProfile(profile: UserProfile): Promise<void> {
   });
 }
 
+export async function updateUserProfile(
+  email: string,
+  patch: Partial<UserProfile>
+): Promise<void> {
+  const key = email.trim().toLowerCase();
+  await setDoc(doc(db, "users", key), patch, { merge: true });
+}
+
 export async function resolveUserProfile(
   uid: string,
   email: string

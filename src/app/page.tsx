@@ -2,7 +2,10 @@
 
 import React, { useEffect, useState } from "react";
 import { onAuthStateChanged, signOut } from "firebase/auth";
-import { AiAssistantFab } from "@/components/AiAssistantFab";
+import {
+  AiAssistantFab,
+  OnboardingGuideConfig,
+} from "@/components/AiAssistantFab";
 import { LoginScreen } from "@/components/LoginScreen";
 import { ResidentPanel } from "@/components/ResidentPanel";
 import { SindicoPanel } from "@/components/SindicoPanel";
@@ -15,6 +18,8 @@ import {
   subscribeAiUsage,
   subscribeCollection,
   subscribePlatformConfig,
+  updateCondominiumInDb,
+  updateUserProfile,
 } from "@/lib/firestore-service";
 import {
   Apartment,
@@ -58,6 +63,13 @@ export default function HomePage() {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
   const [urlCondoNumber, setUrlCondoNumber] = useState<string>("");
+  const [sindicoTab, setSindicoTab] = useState<string>("home");
+  const [visitedSindicoTabs, setVisitedSindicoTabs] = useState<string[]>([]);
+  const [showOnboardingComplete, setShowOnboardingComplete] = useState(false);
+  const [residentTab, setResidentTab] = useState<string>("home");
+  const [visitedResidentTabs, setVisitedResidentTabs] = useState<string[]>([]);
+  const [showResidentOnboardingComplete, setShowResidentOnboardingComplete] =
+    useState(false);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -246,6 +258,40 @@ export default function HomePage() {
     );
   }
 
+  if (
+    user.role === "residente" &&
+    activeCondo &&
+    !activeCondo.sindicoOnboardingDone &&
+    !(
+      Boolean(activeCondo.pixKey?.trim()) &&
+      Boolean(activeCondo.whatsappGroupUrl?.trim()) &&
+      state.apartments.some((a) => a.condoId === activeCondo.id) &&
+      state.payments.some((p) => p.condoId === activeCondo.id)
+    )
+  ) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-4">
+        <div className="chalk-card max-w-md w-full p-6 text-center space-y-3 border border-[#f4d35e]/40">
+          <h1 className="text-xl font-extrabold text-[#f4d35e]">
+            Aguardando Regulamentação do Síndico(a)
+          </h1>
+          <p className="text-sm text-[#c2d4c8]">
+            O(a) Síndico(a) do Condomínio #{activeCondo.number} (
+            {activeCondo.name}) ainda está finalizando as configurações iniciais
+            do sistema. Tente novamente em breve!
+          </p>
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="rounded-xl bg-[#f4d35e] text-[#183628] font-bold px-4 py-2 text-sm cursor-pointer"
+          >
+            Voltar ao Login
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   const today = new Date().toISOString().slice(0, 10);
   const usageRecord = state.aiDailyUsage[user.uid];
   const questionsUsedToday =
@@ -266,6 +312,198 @@ export default function HomePage() {
     await recordAiQuestionInDb(user.uid, today, nextCount);
   }
 
+  function handleSindicoTabChange(tab: string) {
+    setSindicoTab(tab);
+    setVisitedSindicoTabs((prev) =>
+      prev.includes(tab) ? prev : [...prev, tab]
+    );
+  }
+
+  function handleResidentTabChange(tab: string) {
+    setResidentTab(tab);
+    setVisitedResidentTabs((prev) =>
+      prev.includes(tab) ? prev : [...prev, tab]
+    );
+  }
+
+  const usingTempSindicoEmail =
+    user?.role === "sindico" &&
+    user.email.toLowerCase().endsWith("@cminio.com.br");
+
+  const isSindicoOnboardingJustFinished =
+    user?.role === "sindico" &&
+    Boolean(activeCondo) &&
+    !activeCondo?.sindicoOnboardingDone &&
+    !showOnboardingComplete &&
+    !usingTempSindicoEmail &&
+    Boolean(activeCondo?.pixKey?.trim()) &&
+    Boolean(activeCondo?.whatsappGroupUrl?.trim()) &&
+    state.apartments.some((a) => a.condoId === activeCondo?.id) &&
+    state.payments.some((p) => p.condoId === activeCondo?.id) &&
+    (["financeiro", "eventos", "planos"] as const).every((t) =>
+      visitedSindicoTabs.includes(t)
+    );
+
+  useEffect(() => {
+    if (isSindicoOnboardingJustFinished && activeCondo) {
+      setShowOnboardingComplete(true);
+      updateCondominiumInDb(activeCondo.id, { sindicoOnboardingDone: true });
+    }
+  }, [isSindicoOnboardingJustFinished, activeCondo]);
+
+  const isResidentOnboardingJustFinished =
+    user?.role === "residente" &&
+    Boolean(activeCondo) &&
+    !user.residentOnboardingDone &&
+    !showResidentOnboardingComplete &&
+    (["conta", "eventos", "despesas", "estatuto"] as const).every((t) =>
+      visitedResidentTabs.includes(t)
+    );
+
+  useEffect(() => {
+    if (isResidentOnboardingJustFinished && user?.email) {
+      setShowResidentOnboardingComplete(true);
+      setUser((prev) =>
+        prev ? { ...prev, residentOnboardingDone: true } : prev
+      );
+      updateUserProfile(user.email, { residentOnboardingDone: true });
+    }
+  }, [isResidentOnboardingJustFinished, user?.email]);
+
+  let sindicoOnboarding: OnboardingGuideConfig | undefined;
+  if (user.role === "sindico" && activeCondo) {
+    if (showOnboardingComplete) {
+      sindicoOnboarding = {
+        stepNumber: 4,
+        totalSteps: 4,
+        message: "",
+        isCompleted: true,
+        completedMessage:
+          "Pronto Síndico, as configurações básicas foram concluídas e agora você já sabe como usar, complete as informações de seu condomínio conforme queira, eu estarei aqui para colaborar com você. E quando você adicionar todos do condomínio, tem um texto preparado para você colar no grupo e fazer com que os moradores entrem no sistema para que você possa administrar seu condomínio de forma simples e segura.",
+        onDismissCompleted: () => setShowOnboardingComplete(false),
+      };
+    } else if (!activeCondo.sindicoOnboardingDone) {
+      const hasPixAndWhats =
+        Boolean(activeCondo.pixKey?.trim()) &&
+        Boolean(activeCondo.whatsappGroupUrl?.trim());
+      const hasApartments =
+        state.apartments.filter((a) => a.condoId === activeCondo.id).length > 0;
+      const hasPayments =
+        state.payments.filter((p) => p.condoId === activeCondo.id).length > 0;
+      const missingTourTabs = (["financeiro", "eventos", "planos"] as const).filter(
+        (t) => !visitedSindicoTabs.includes(t)
+      );
+
+      if (usingTempSindicoEmail) {
+        sindicoOnboarding = {
+          stepNumber: 1,
+          totalSteps: 5,
+          message: `Passo 1 de 5 (Obrigatório): Seu e-mail atual (${user.email}) é temporário e não libera o sistema. Vá em Config → 'Alterar E-mail e Senha Temporários', informe seu e-mail real, confirme o link enviado para sua caixa de entrada e entre novamente com ele!`,
+          actionLabel:
+            sindicoTab === "config" ? undefined : "Ir para Config",
+          onAction: () => handleSindicoTabChange("config"),
+        };
+      } else if (!hasPixAndWhats) {
+        sindicoOnboarding = {
+          stepNumber: 2,
+          totalSteps: 5,
+          message:
+            "Passo 2 de 5: Preencha sua Chave Pix e o Link do Grupo WhatsApp do condomínio em Config para avançar!",
+          actionLabel:
+            sindicoTab === "config" ? undefined : "Ir para Config",
+          onAction: () => handleSindicoTabChange("config"),
+        };
+      } else if (!hasApartments) {
+        sindicoOnboarding = {
+          stepNumber: 3,
+          totalSteps: 5,
+          message:
+            "Passo 3 de 5: Na aba Config, aproveite para conhecer os 3 documentos básicos (Regimento Interno, Ofício de Eleição e Planta Padrão) — você pode baixar os modelos e publicar como desejar (se não publicar, o modelo padrão já fica disponível para todos). Agora, role até 'Apartamentos' e cadastre o 1º apartamento!",
+          actionLabel:
+            sindicoTab === "config" ? undefined : "Ir para Config",
+          onAction: () => handleSindicoTabChange("config"),
+        };
+      } else if (!hasPayments) {
+        sindicoOnboarding = {
+          stepNumber: 4,
+          totalSteps: 5,
+          message:
+            "Passo 4 de 5: Agora vá na aba Pagamentos e clique em '+ Gerar Mensalidades' para criar a cobrança do mês para os apartamentos.",
+          actionLabel:
+            sindicoTab === "home" ? undefined : "Ir para Pagamentos",
+          onAction: () => handleSindicoTabChange("home"),
+        };
+      } else if (missingTourTabs.length > 0) {
+        const nextTab = missingTourTabs[0];
+        const tabNames: Record<string, string> = {
+          financeiro: "Financeiro (acordos, taxas, orçamentos e assinatura)",
+          eventos: "Eventos (assembleias, ciência, atas e áudios)",
+          planos: "Planos (suas metas e ocorrências dos moradores)",
+        };
+        sindicoOnboarding = {
+          stepNumber: 5,
+          totalSteps: 5,
+          message: `Passo 5 de 5: Para concluir, conheça as demais áreas do sistema. Clique na aba ${tabNames[nextTab]}.`,
+          actionLabel: `Visitar ${nextTab.charAt(0).toUpperCase() + nextTab.slice(1)}`,
+          onAction: () => handleSindicoTabChange(nextTab),
+        };
+      }
+    }
+  }
+
+  let residentOnboarding: OnboardingGuideConfig | undefined;
+  if (user.role === "residente" && activeCondo) {
+    if (showResidentOnboardingComplete) {
+      residentOnboarding = {
+        stepNumber: 4,
+        totalSteps: 4,
+        message: "",
+        isCompleted: true,
+        completedMessage:
+          "Pronto! Agora você já sabe como acompanhar pagamentos, votar em orçamentos, sinalizar ciência em eventos e consultar os documentos do seu condomínio. Eu estarei aqui para colaborar com você!",
+        onDismissCompleted: () => setShowResidentOnboardingComplete(false),
+      };
+    } else if (!user.residentOnboardingDone) {
+      if (!visitedResidentTabs.includes("conta")) {
+        residentOnboarding = {
+          stepNumber: 1,
+          totalSteps: 4,
+          message:
+            "Bem-vindo(a) ao CMINIO! Passo 1 de 4: Aqui na Home você vê seus pagamentos (Verde = Pago, Amarelo = A vencer, Vermelho = Vencido) e paga via Pix direto ao Síndico. Para continuar, visite a aba Conta.",
+          actionLabel: "Visitar Conta",
+          onAction: () => handleResidentTabChange("conta"),
+        };
+      } else if (!visitedResidentTabs.includes("eventos")) {
+        residentOnboarding = {
+          stepNumber: 2,
+          totalSteps: 4,
+          message:
+            "Passo 2 de 4: Em Conta você confere seus dados (Proprietário ou Inquilino) e pode registrar ocorrências ao Síndico. Agora visite a aba Eventos.",
+          actionLabel: "Visitar Eventos",
+          onAction: () => handleResidentTabChange("eventos"),
+        };
+      } else if (!visitedResidentTabs.includes("despesas")) {
+        residentOnboarding = {
+          stepNumber: 3,
+          totalSteps: 4,
+          message:
+            "Passo 3 de 4: Em Eventos você sinaliza ciência das reuniões e assembleias e consulta atas e áudios. Agora visite a aba Despesas.",
+          actionLabel: "Visitar Despesas",
+          onAction: () => handleResidentTabChange("despesas"),
+        };
+      } else if (!visitedResidentTabs.includes("estatuto")) {
+        residentOnboarding = {
+          stepNumber: 4,
+          totalSteps: 4,
+          message:
+            "Passo 4 de 4: Em Despesas você acompanha o Resumo de Caixa (Entrou x Saiu = Saldo) e vota nos orçamentos. Para concluir, visite a aba Estatuto.",
+          actionLabel: "Visitar Estatuto",
+          onAction: () => handleResidentTabChange("estatuto"),
+        };
+      }
+    }
+  }
+
   return (
     <>
       {user.role === "super_admin" ? (
@@ -279,6 +517,8 @@ export default function HomePage() {
           user={user}
           condo={activeCondo}
           state={state}
+          activeTab={sindicoTab}
+          onTabChange={handleSindicoTabChange}
           onLogout={handleLogout}
         />
       ) : activeCondo ? (
@@ -286,6 +526,8 @@ export default function HomePage() {
           user={user}
           condo={activeCondo}
           state={state}
+          activeTab={residentTab}
+          onTabChange={handleResidentTabChange}
           onLogout={handleLogout}
         />
       ) : (
@@ -299,6 +541,7 @@ export default function HomePage() {
         condo={user.role === "super_admin" ? undefined : activeCondo}
         questionsUsedToday={questionsUsedToday}
         onConsumeQuestion={handleConsumeAiQuestion}
+        onboarding={sindicoOnboarding || residentOnboarding}
       />
     </>
   );

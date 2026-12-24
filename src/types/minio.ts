@@ -17,6 +17,7 @@ export interface UserProfile {
   condoNumber?: string;
   apartmentNumber?: string;
   residentType?: "proprietario" | "inquilino";
+  residentOnboardingDone?: boolean;
 }
 
 export interface Condominium {
@@ -39,6 +40,7 @@ export interface Condominium {
   maintenanceMessage?: string;
   noticeBoard?: string;
   noticeUpdatedAt?: string;
+  sindicoOnboardingDone?: boolean;
   createdAt: string;
 }
 
