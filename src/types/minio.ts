@@ -165,6 +165,7 @@ export interface PlatformConfig {
   monthlyPlanPrice: number;
   annualPlanPrice: number;
   defaultDueDay: number;
+  supportWhatsapp?: string;
 }
 
 export interface PlatformInvoice {

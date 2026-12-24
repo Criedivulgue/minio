@@ -336,6 +336,7 @@ export function subscribePlatformConfig(
       monthlyPlanPrice: data?.monthlyPlanPrice ?? 80,
       annualPlanPrice: data?.annualPlanPrice ?? 800,
       defaultDueDay: data?.defaultDueDay ?? 10,
+      supportWhatsapp: data?.supportWhatsapp || "",
     });
   });
 }

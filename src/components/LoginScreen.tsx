@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import {
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
@@ -114,8 +115,12 @@ export function LoginScreen({
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4">
-      <div className="w-full max-w-md space-y-4">
+    <div
+      className="min-h-screen flex items-center justify-center p-4 relative bg-cover bg-center"
+      style={{ backgroundImage: "url('/login-bg.jpg')" }}
+    >
+      <div className="absolute inset-0 bg-[#142d21]/82 backdrop-blur-[2px]" />
+      <div className="w-full max-w-md space-y-4 relative z-10">
         {/* Card com Foto e Número Único do Condomínio */}
         <div className="chalk-card overflow-hidden">
           {matchedCondo ? (
@@ -237,6 +242,15 @@ export function LoginScreen({
               Esqueci minha senha
             </button>
           </form>
+        </div>
+
+        <div className="text-center">
+          <Link
+            href="/solicitar"
+            className="inline-block text-xs font-semibold text-[#f4d35e] hover:underline bg-[#142d21]/80 px-4 py-2 rounded-full border border-[#f4d35e]/30"
+          >
+            Solicite um CMINIO para seu condomínio →
+          </Link>
         </div>
       </div>
     </div>

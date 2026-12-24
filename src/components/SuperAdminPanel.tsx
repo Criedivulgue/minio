@@ -55,6 +55,7 @@ export function SuperAdminPanel({
     monthlyPlanPrice: 80,
     annualPlanPrice: 800,
     defaultDueDay: 10,
+    supportWhatsapp: "",
   };
 
   const [pixInput, setPixInput] = useState(cfg.superAdminPixKey);
@@ -65,6 +66,7 @@ export function SuperAdminPanel({
     String(cfg.annualPlanPrice)
   );
   const [dueDayInput, setDueDayInput] = useState(String(cfg.defaultDueDay));
+  const [whatsappInput, setWhatsappInput] = useState(cfg.supportWhatsapp || "");
   const [cfgSavedMsg, setCfgSavedMsg] = useState("");
   const [deletingCondo, setDeletingCondo] = useState<Condominium | null>(null);
   const [confirmDeleteText, setConfirmDeleteText] = useState("");
@@ -75,11 +77,13 @@ export function SuperAdminPanel({
     setMonthlyPriceInput(String(cfg.monthlyPlanPrice));
     setAnnualPriceInput(String(cfg.annualPlanPrice));
     setDueDayInput(String(cfg.defaultDueDay));
+    setWhatsappInput(cfg.supportWhatsapp || "");
   }, [
     cfg.superAdminPixKey,
     cfg.monthlyPlanPrice,
     cfg.annualPlanPrice,
     cfg.defaultDueDay,
+    cfg.supportWhatsapp,
   ]);
 
   const navItems: NavItem[] = [
@@ -192,6 +196,7 @@ export function SuperAdminPanel({
       monthlyPlanPrice: monthly,
       annualPlanPrice: annual,
       defaultDueDay: due,
+      supportWhatsapp: whatsappInput.replace(/\D/g, ""),
     });
     setCfgSavedMsg("Configurações de cobrança salvas!");
     setTimeout(() => setCfgSavedMsg(""), 2500);
@@ -431,7 +436,7 @@ export function SuperAdminPanel({
                   className="chalk-input w-full px-3 py-2 text-sm"
                 />
               </div>
-              <div className="sm:col-span-2">
+              <div>
                 <label className="block text-[#c2d4c8] mb-1">
                   Dia Padrão de Vencimento (1 a 28)
                 </label>
@@ -441,6 +446,18 @@ export function SuperAdminPanel({
                   max={28}
                   value={dueDayInput}
                   onChange={(e) => setDueDayInput(e.target.value)}
+                  className="chalk-input w-full px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-[#c2d4c8] mb-1">
+                  WhatsApp de Contato / Solicitações (com DDD)
+                </label>
+                <input
+                  type="text"
+                  value={whatsappInput}
+                  onChange={(e) => setWhatsappInput(e.target.value)}
+                  placeholder="Ex: 5511999999999"
                   className="chalk-input w-full px-3 py-2 text-sm"
                 />
               </div>
