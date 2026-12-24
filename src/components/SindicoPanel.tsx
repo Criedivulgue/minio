@@ -1626,28 +1626,45 @@ ${condo.sindicoName} — Síndico`;
                   return (
                     <div
                       key={b.id}
-                      className="chalk-card-soft p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                      className="chalk-card-soft p-3 space-y-2 text-xs"
                     >
-                      <div>
-                        <p className="font-bold text-[#f4f7f2]">
-                          {b.title} — R$ {b.amount.toFixed(2)}
-                        </p>
-                        <p className="text-[#c2d4c8]">
-                          Prazo: {b.deadline} • A favor: {b.votesFor} | Contra:{" "}
-                          {b.votesAgainst}
-                        </p>
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div>
+                          <p className="font-bold text-[#f4f7f2]">
+                            {b.title} — R$ {b.amount.toFixed(2)}
+                          </p>
+                          <p className="text-[#c2d4c8]">
+                            Prazo: {b.deadline} • A favor: {b.votesFor} | Contra:{" "}
+                            {b.votesAgainst}
+                          </p>
+                        </div>
+                        <span
+                          className={`px-2.5 py-1 rounded-full font-bold self-start sm:self-center ${
+                            autoApproved || b.status === "aprovado"
+                              ? "bg-emerald-500/20 text-emerald-300"
+                              : "bg-[#26533e] text-[#f4d35e]"
+                          }`}
+                        >
+                          {autoApproved || b.status === "aprovado"
+                            ? "Aprovado"
+                            : "Em votação"}
+                        </span>
                       </div>
-                      <span
-                        className={`px-2.5 py-1 rounded-full font-bold self-start sm:self-center ${
-                          autoApproved || b.status === "aprovado"
-                            ? "bg-emerald-500/20 text-emerald-300"
-                            : "bg-[#26533e] text-[#f4d35e]"
-                        }`}
-                      >
-                        {autoApproved || b.status === "aprovado"
-                          ? "Aprovado"
-                          : "Em votação"}
-                      </span>
+                      {b.againstReasons && b.againstReasons.length > 0 && (
+                        <div className="bg-[#142d21] rounded-lg p-2 border border-white/10 space-y-1 max-h-28 overflow-y-auto text-[11px]">
+                          <p className="font-bold text-rose-300">
+                            Justificativas dos votos contrários:
+                          </p>
+                          {b.againstReasons.map((r, idx) => (
+                            <p key={idx} className="text-[#c2d4c8]">
+                              <strong className="text-[#f4f7f2]">
+                                Apto {r.apartmentNumber} ({r.residentName}):
+                              </strong>{" "}
+                              {r.reason}
+                            </p>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   );
                 })}
