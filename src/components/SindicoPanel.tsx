@@ -39,6 +39,7 @@ import {
   buildAgreementDocumentText,
   buildOfficialDocTemplate,
   downloadTextFile,
+  OFFICIAL_DOC_LABELS,
   OFFICIAL_DOC_OPTIONS,
 } from "@/lib/doc-templates";
 import {
@@ -324,10 +325,15 @@ ${condo.sindicoName} — Síndico`;
   async function handlePublishOfficialDoc(e: React.FormEvent) {
     e.preventDefault();
     setDocMsg("");
-    if (!docTitle.trim() || !docFile) {
-      setDocMsg("Informe o título e selecione o arquivo.");
+    if (!docFile) {
+      setDocMsg("Selecione o arquivo antes de publicar.");
       return;
     }
+    const baseLabel = OFFICIAL_DOC_LABELS[docCategory];
+    const finalTitle = docTitle.trim()
+      ? `${baseLabel} — ${docTitle.trim()}`
+      : baseLabel;
+
     const url = await uploadFileSafe(
       `condos/${condo.id}/docs/${Date.now()}-${docFile.name}`,
       docFile
@@ -346,7 +352,7 @@ ${condo.sindicoName} — Síndico`;
         },
       ];
       await updateDocumentInDb(existingDoc.id, {
-        title: docTitle.trim(),
+        title: finalTitle,
         description: docDesc.trim(),
         fileUrl: url,
         updatedAt: today,
@@ -360,7 +366,7 @@ ${condo.sindicoName} — Síndico`;
         id: `doc-${Date.now()}`,
         condoId: condo.id,
         category: docCategory,
-        title: docTitle.trim(),
+        title: finalTitle,
         description: docDesc.trim(),
         fileUrl: url,
         uploadedAt: today,
@@ -1084,7 +1090,7 @@ ${condo.sindicoName} — Síndico`;
               </select>
               <input
                 type="text"
-                placeholder="Título do documento"
+                placeholder="Subtítulo (opcional)"
                 value={docTitle}
                 onChange={(e) => setDocTitle(e.target.value)}
                 className="chalk-input px-3 py-2 text-sm"
