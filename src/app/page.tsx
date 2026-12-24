@@ -400,6 +400,7 @@ export default function HomePage() {
         sindicoOnboarding = {
           stepNumber: 1,
           totalSteps: 5,
+          statusBadge: "Ainda não ativo para moradores",
           message: `Passo 1 de 5 (Obrigatório): Seu e-mail atual (${user.email}) é temporário e não libera o sistema. Vá em Config → 'Alterar E-mail e Senha Temporários', informe seu e-mail real, confirme o link enviado para sua caixa de entrada e entre novamente com ele!`,
           actionLabel:
             sindicoTab === "config" ? undefined : "Ir para Config",
@@ -409,6 +410,7 @@ export default function HomePage() {
         sindicoOnboarding = {
           stepNumber: 2,
           totalSteps: 5,
+          statusBadge: "Ainda não ativo para moradores",
           message:
             "Passo 2 de 5: Preencha sua Chave Pix e o Link do Grupo WhatsApp do condomínio em Config para avançar!",
           actionLabel:
@@ -419,6 +421,7 @@ export default function HomePage() {
         sindicoOnboarding = {
           stepNumber: 3,
           totalSteps: 5,
+          statusBadge: "Ainda não ativo para moradores",
           message:
             "Passo 3 de 5: Na aba Config, aproveite para conhecer os 3 documentos básicos (Regimento Interno, Ofício de Eleição e Planta Padrão) — você pode baixar os modelos e publicar como desejar (se não publicar, o modelo padrão já fica disponível para todos). Agora, role até 'Apartamentos' e cadastre o 1º apartamento!",
           actionLabel:
@@ -429,6 +432,7 @@ export default function HomePage() {
         sindicoOnboarding = {
           stepNumber: 4,
           totalSteps: 5,
+          statusBadge: "Ainda não ativo para moradores",
           message:
             "Passo 4 de 5: Agora vá na aba Pagamentos e clique em '+ Gerar Mensalidades' para criar a cobrança do mês para os apartamentos.",
           actionLabel:
@@ -445,6 +449,7 @@ export default function HomePage() {
         sindicoOnboarding = {
           stepNumber: 5,
           totalSteps: 5,
+          statusBadge: "Ainda não ativo para moradores",
           message: `Passo 5 de 5: Para concluir, conheça as demais áreas do sistema. Clique na aba ${tabNames[nextTab]}.`,
           actionLabel: `Visitar ${nextTab.charAt(0).toUpperCase() + nextTab.slice(1)}`,
           onAction: () => handleSindicoTabChange(nextTab),

@@ -7,6 +7,7 @@ import { Condominium, UserProfile } from "@/types/minio";
 export interface OnboardingGuideConfig {
   stepNumber: number;
   totalSteps: number;
+  statusBadge?: string;
   message: string;
   actionLabel?: string;
   onAction?: () => void;
@@ -169,6 +170,11 @@ export function AiAssistantFab({
                 </>
               ) : (
                 <>
+                  {onboarding.statusBadge && (
+                    <div className="px-3 py-1.5 rounded-lg bg-rose-500/20 border border-rose-400/40 text-rose-300 text-[11px] font-extrabold text-center uppercase tracking-wide">
+                      {onboarding.statusBadge}
+                    </div>
+                  )}
                   <div className="p-3 rounded-xl bg-[#152e22] text-[#f4f7f2] border border-white/10 leading-relaxed">
                     {onboarding.message}
                   </div>
