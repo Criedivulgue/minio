@@ -30,7 +30,7 @@ export function AiAssistantFab({
   const [messages, setMessages] = useState<ChatMsg[]>([
     {
       from: "ai",
-      text: `Olá, ${user.name.split(" ")[0]}! Sou a IA do Mínio. Você tem até ${MAX_DAILY_QUESTIONS} perguntas por dia. Como posso ajudar?`,
+      text: `Olá, ${user.name.split(" ")[0]}! Sou a IA do CMINIO. Você tem até ${MAX_DAILY_QUESTIONS} perguntas por dia. Como posso ajudar?`,
     },
   ]);
 
@@ -106,7 +106,7 @@ export function AiAssistantFab({
             <div className="flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-[#f4d35e]" />
               <div>
-                <p className="text-sm font-bold text-[#f4f7f2]">IA Mínio</p>
+                <p className="text-sm font-bold text-[#f4f7f2]">IA CMINIO</p>
                 <p className="text-[11px] text-[#c2d4c8]">
                   Restam {remaining} de {MAX_DAILY_QUESTIONS} perguntas hoje
                 </p>

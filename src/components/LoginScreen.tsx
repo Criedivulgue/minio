@@ -6,6 +6,7 @@ import {
   signInWithEmailAndPassword,
 } from "firebase/auth";
 import { Building2, Lock, Mail, MessageCircle } from "lucide-react";
+import { CminioLogo } from "@/components/CminioLogo";
 import { auth } from "@/lib/firebase";
 import {
   resolveUserProfile,
@@ -148,10 +149,12 @@ export function LoginScreen({
               </div>
             </div>
           ) : (
-            <div className="p-6 text-center bg-[#142d21] border-b border-white/10">
-              <Building2 className="w-10 h-10 text-[#f4d35e] mx-auto mb-2" />
-              <h1 className="text-2xl font-extrabold text-[#f4f7f2]">Mínio</h1>
-              <p className="text-xs text-[#c2d4c8]">
+            <div className="p-6 text-center bg-[#142d21] border-b border-white/10 flex flex-col items-center">
+              <CminioLogo size={56} className="mb-2" />
+              <h1 className="text-2xl font-black tracking-wider text-[#f4f7f2]">
+                C<span className="text-[#f4d35e]">MINIO</span>
+              </h1>
+              <p className="text-xs text-[#c2d4c8] mt-0.5">
                 Gestão simples de condomínios populares
               </p>
             </div>
@@ -223,7 +226,7 @@ export function LoginScreen({
               disabled={loading}
               className="w-full rounded-xl bg-[#f4d35e] text-[#183628] font-extrabold py-3 text-sm hover:brightness-105 active:scale-[0.99] transition cursor-pointer disabled:opacity-50"
             >
-              {loading ? "Entrando..." : "Entrar no Mínio"}
+              {loading ? "Entrando..." : "Entrar no CMINIO"}
             </button>
 
             <button

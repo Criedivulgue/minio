@@ -97,7 +97,7 @@ export async function resolveUserProfile(
   if (cleanEmail === SUPER_ADMIN_EMAIL) {
     return {
       uid,
-      name: "Super Admin Mínio",
+      name: "Super Admin CMINIO",
       email: cleanEmail,
       role: "super_admin",
     };

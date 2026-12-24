@@ -558,7 +558,7 @@ export function ResidentPanel({
               <div className="chalk-card w-full max-w-sm p-5 space-y-3 text-sm">
                 <div className="flex items-center gap-2 text-emerald-300 font-extrabold text-base">
                   <CheckCircle2 className="w-5 h-5" />
-                  Recibo de Pagamento — Mínio
+                  Recibo de Pagamento — CMINIO
                 </div>
                 <div className="bg-[#142d21] p-3.5 rounded-xl border border-white/10 space-y-1.5 text-xs">
                   <p>

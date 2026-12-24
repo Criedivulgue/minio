@@ -46,11 +46,11 @@ Este estatuto estabelece as regras básicas de convivência, transparência fina
 
 2. TAXA DE CONDOMÍNIO E PAGAMENTOS
 - O valor mensal vigente é de R$ ${condo.monthlyFee.toFixed(2)}, com vencimento todo dia ${condo.dueDay} de cada mês.
-- O pagamento é realizado via Pix diretamente para a chave do Síndico (${condo.pixKey || "a definir"}), com registro do comprovante no aplicativo Mínio.
-- Taxas extras e obras devem ser apresentadas em orçamento no Mínio para votação dos moradores.
+- O pagamento é realizado via Pix diretamente para a chave do Síndico (${condo.pixKey || "a definir"}), com registro do comprovante no aplicativo CMINIO.
+- Taxas extras e obras devem ser apresentadas em orçamento no CMINIO para votação dos moradores.
 
 3. ASSEMBLEIAS E EVENTOS
-- As assembleias constituintes e ordinárias têm convocação obrigatória pelo Mínio e pelo Grupo Oficial de WhatsApp.
+- As assembleias constituintes e ordinárias têm convocação obrigatória pelo CMINIO e pelo Grupo Oficial de WhatsApp.
 - Os moradores sinalizam ciência da convocação no aplicativo e a presença é confirmada pelo Síndico no dia do encontro.
 
 4. DISPOSIÇÕES GERAIS
@@ -118,7 +118,7 @@ Aos moradores e proprietários do ${condo.name} (Condomínio #${condo.number}):
 Declaramos que, em assembleia realizada na data ____/____/______, foi eleito(a) e constituído(a) como Síndico(a) o(a) Sr.(a) ${condo.sindicoName} (${condo.sindicoEmail}), para o mandato de ____/____/______ a ____/____/______.
 
 Fica o(a) Síndico(a) autorizado(a) a:
-- Administrar o aplicativo Mínio e o Grupo Oficial no WhatsApp;
+- Administrar o aplicativo CMINIO e o Grupo Oficial no WhatsApp;
 - Receber as taxas condominiais via chave Pix (${condo.pixKey || "a definir"}) e prestar contas mensalmente com notas e recibos no aplicativo;
 - Convocar assembleias e registrar atas e áudios dos encontros.
 
@@ -144,7 +144,7 @@ PAUTA DO DIA:
 2. Votação de orçamentos / taxas extras (se houver);
 3. Assuntos gerais de interesse do condomínio.
 
-Solicitamos a todos que sinalizem ciência deste evento no aplicativo Mínio. A presença será confirmada no dia pelo Síndico.
+Solicitamos a todos que sinalizem ciência deste evento no aplicativo CMINIO. A presença será confirmada no dia pelo Síndico.
 
 Data: ____/____/______
 ${condo.sindicoName} — Síndico(a)
@@ -163,7 +163,7 @@ DELIBERAÇÕES E DECISÕES:
 1. [Descrever o item discutido e o resultado da votação: aprovado / rejeitado];
 2. [Descrever encaminhamentos e prazos combinados].
 
-Nada mais havendo a tratar, encerrou-se a reunião às ____h____, lavrando-se a presente ata que vai assinada abaixo (com áudio arquivado no Mínio).
+Nada mais havendo a tratar, encerrou-se a reunião às ____h____, lavrando-se a presente ata que vai assinada abaixo (com áudio arquivado no CMINIO).
 
 Síndico(a): ________________________________________________
 Moradores Presentes: _______________________________________
@@ -296,8 +296,8 @@ ${agreement.terms}
 STATUS DE ACEITE DO RESIDENTE:
 ${
   agreement.residentAcceptedAt
-    ? `Aceito digitalmente no aplicativo Mínio em ${agreement.residentAcceptedAt}`
-    : "Aguardando confirmação/aceite digital do residente no Mínio."
+    ? `Aceito digitalmente no aplicativo CMINIO em ${agreement.residentAcceptedAt}`
+    : "Aguardando confirmação/aceite digital do residente no CMINIO."
 }
 `;
 }

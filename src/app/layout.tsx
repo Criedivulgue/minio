@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Mínio — Condomínios Populares",
+  title: "CMINIO — Condomínios Populares",
   description:
     "Sistema simples e transparente para gerenciar condomínios populares: pagamentos via Pix, eventos, documentos e prestação de contas.",
 };

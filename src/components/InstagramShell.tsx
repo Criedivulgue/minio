@@ -2,6 +2,7 @@
 
 import React from "react";
 import { LogOut, MessageCircle } from "lucide-react";
+import { CminioLogo } from "@/components/CminioLogo";
 import { Condominium, UserProfile } from "@/types/minio";
 
 export interface NavItem {
@@ -49,13 +50,11 @@ export function InstagramShell({
                 className="w-11 h-11 rounded-full object-cover border-2 border-[#f4d35e]"
               />
             ) : (
-              <div className="w-11 h-11 rounded-full bg-[#26533e] border-2 border-[#f4d35e] flex items-center justify-center font-bold text-[#f4d35e]">
-                M
-              </div>
+              <CminioLogo size={42} />
             )}
             <div className="min-w-0">
-              <h1 className="text-lg font-extrabold tracking-tight text-[#f4f7f2] leading-none">
-                Mínio
+              <h1 className="text-lg font-black tracking-wider text-[#f4f7f2] leading-none">
+                C<span className="text-[#f4d35e]">MINIO</span>
               </h1>
               <p className="text-xs text-[#c2d4c8] truncate mt-1">
                 {condo ? `Cond. #${condo.number} • ${condo.name}` : "Painel Global"}
@@ -123,14 +122,12 @@ export function InstagramShell({
               className="w-9 h-9 rounded-full object-cover border-2 border-[#f4d35e] shrink-0"
             />
           ) : (
-            <div className="w-9 h-9 rounded-full bg-[#26533e] border-2 border-[#f4d35e] flex items-center justify-center font-bold text-[#f4d35e] shrink-0">
-              M
-            </div>
+            <CminioLogo size={36} />
           )}
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
-              <span className="font-extrabold text-base text-[#f4f7f2]">
-                Mínio
+              <span className="font-black tracking-wider text-base text-[#f4f7f2]">
+                C<span className="text-[#f4d35e]">MINIO</span>
               </span>
               <span className="text-[11px] px-2 py-0.5 rounded-full bg-[#26533e] text-[#f4d35e] font-semibold">
                 {roleBadge}

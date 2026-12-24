@@ -209,10 +209,10 @@ export function SindicoPanel({
   const inviteLetter = `OFÍCIO DE BOAS-VINDAS — ${condo.name.toUpperCase()} (Condomínio #${condo.number})
 
 Prezados moradores e proprietários,
-Para garantir mais TRANSPARÊNCIA, ORGANIZAÇÃO e SEGURANÇA na gestão do nosso condomínio, agora utilizamos o aplicativo Mínio e nosso Grupo Oficial no WhatsApp.
+Para garantir mais TRANSPARÊNCIA, ORGANIZAÇÃO e SEGURANÇA na gestão do nosso condomínio, agora utilizamos o aplicativo CMINIO e nosso Grupo Oficial no WhatsApp.
 
 • Grupo do WhatsApp: ${condo.whatsappGroupUrl || "(adicione o link nas configurações)"}
-• Link do App Mínio (fixado no topo do grupo): ${originUrl}/?condo=${condo.number}
+• Link do App CMINIO (fixado no topo do grupo): ${originUrl}/?condo=${condo.number}
 • Número do Condomínio: ${condo.number}
 • Valor mensal do condomínio: R$ ${condo.monthlyFee.toFixed(2)} (vencimento dia ${condo.dueDay})
 • Chave Pix do Síndico: ${condo.pixKey || "(adicione sua chave Pix)"}
@@ -1737,7 +1737,7 @@ ${condo.sindicoName} — Síndico`;
               <div className="chalk-card p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 className="text-base font-extrabold text-[#f4f7f2]">
-                    Assinatura do Aplicativo Mínio (Pagamento ao Super Admin)
+                    Assinatura do Aplicativo CMINIO (Pagamento ao Super Admin)
                   </h2>
                   <span className="px-2.5 py-1 rounded-full bg-[#26533e] text-[#f4d35e] text-xs font-extrabold uppercase">
                     Plano {condo.billingCycle}

@@ -39,7 +39,7 @@ function buildFallbackReply(body: AiRequestBody): string {
   if (body.role === "super_admin") {
     return "No painel Super Admin você gerencia os condomínios, ativa/desativa acesso, coloca em manutenção, configura o Pix e acompanha o faturamento e uso da IA.";
   }
-  return `Entendi sua dúvida sobre "${body.question}". No Mínio, tudo fica organizado nas abas: Home (pagamentos), Eventos, Despesas/Votações e Estatuto. Se precisar falar com os vizinhos, use o botão do Grupo WhatsApp no topo!`;
+  return `Entendi sua dúvida sobre "${body.question}". No CMINIO, tudo fica organizado nas abas: Home (pagamentos), Eventos, Despesas/Votações e Estatuto. Se precisar falar com os vizinhos, use o botão do Grupo WhatsApp no topo!`;
 }
 
 export async function POST(req: NextRequest) {
@@ -62,7 +62,7 @@ export async function POST(req: NextRequest) {
       ? `Condomínio #${body.condo.number} (${body.condo.name}), mensalidade R$ ${body.condo.monthlyFee}, vencimento dia ${body.condo.dueDay}, Pix do síndico: ${body.condo.pixKey || "não informado"}.`
       : "Contexto global do Super Admin.";
 
-    const systemPrompt = `Você é a IA de atendimento do aplicativo Mínio (gestão simples de condomínios populares). Responda em Português do Brasil de forma curta, clara e simpática (máximo 3 frases). Usuário: ${body.userName || "Morador"} (perfil: ${body.role || "residente"}). ${condoContext}`;
+    const systemPrompt = `Você é a IA de atendimento do aplicativo CMINIO (gestão simples de condomínios populares). Responda em Português do Brasil de forma curta, clara e simpática (máximo 3 frases). Usuário: ${body.userName || "Morador"} (perfil: ${body.role || "residente"}). ${condoContext}`;
 
     const res = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`,

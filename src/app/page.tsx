@@ -167,7 +167,7 @@ export default function HomePage() {
   if (!authChecked) {
     return (
       <div className="min-h-screen flex items-center justify-center text-sm text-[#c2d4c8]">
-        Carregando Mínio...
+        Carregando CMINIO...
       </div>
     );
   }
@@ -195,7 +195,7 @@ export default function HomePage() {
           </h1>
           <p className="text-sm text-[#c2d4c8]">
             O acesso do Condomínio #{activeCondo.number} ({activeCondo.name})
-            foi pausado pela administração do Mínio.
+            foi pausado pela administração do CMINIO.
           </p>
           <button
             type="button"
@@ -227,7 +227,7 @@ export default function HomePage() {
           {user.role === "sindico" && state.superAdminPixKey && (
             <div className="bg-[#142d21] p-3 rounded-xl border border-white/15 text-xs space-y-1">
               <p className="text-[#c2d4c8]">
-                Chave Pix da Administração Mínio:
+                Chave Pix da Administração CMINIO:
               </p>
               <code className="text-[#f4d35e] font-mono font-bold">
                 {state.superAdminPixKey}
