@@ -287,25 +287,25 @@ export function LoginScreen({
               />
               <div className="absolute inset-0 bg-gradient-to-t from-[#142d21] via-[#142d21]/40 to-transparent" />
               <div className="absolute bottom-3 left-4 right-4 flex items-end justify-between gap-2">
-                <div>
-                  <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#f4d35e] text-[#183628] text-xs font-extrabold tracking-wide mb-1">
+                <h1 className="text-xl font-extrabold text-white leading-tight">
+                  {matchedCondo.name}
+                </h1>
+                <div className="shrink-0 flex flex-col items-end gap-1.5">
+                  {matchedCondo.whatsappGroupUrl && (
+                    <a
+                      href={matchedCondo.whatsappGroupUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center gap-1 rounded-full bg-[#25D366] text-[#0b2617] font-bold px-3 py-1.5 text-xs shadow"
+                    >
+                      <MessageCircle className="w-3.5 h-3.5" />
+                      Grupo
+                    </a>
+                  )}
+                  <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#f4d35e] text-[#183628] text-xs font-extrabold tracking-wide">
                     CONDOMÍNIO #{matchedCondo.number}
                   </span>
-                  <h1 className="text-xl font-extrabold text-white leading-tight">
-                    {matchedCondo.name}
-                  </h1>
                 </div>
-                {matchedCondo.whatsappGroupUrl && (
-                  <a
-                    href={matchedCondo.whatsappGroupUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="shrink-0 flex items-center gap-1 rounded-full bg-[#25D366] text-[#0b2617] font-bold px-3 py-1.5 text-xs shadow"
-                  >
-                    <MessageCircle className="w-3.5 h-3.5" />
-                    Grupo
-                  </a>
-                )}
               </div>
             </div>
           ) : (
