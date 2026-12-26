@@ -231,19 +231,18 @@ export function SindicoPanel({
       ? window.location.origin
       : "https://cminio.com.br";
 
-  const inviteLetter = `OFÍCIO DE BOAS-VINDAS — ${condo.name.toUpperCase()} (Condomínio #${condo.number})
+  const inviteLetter = `CONVITE DE BOAS-VINDAS — ${condo.name.toUpperCase()} (Condomínio #${condo.number})
 
-Prezados moradores e proprietários,
-Para garantir mais TRANSPARÊNCIA, ORGANIZAÇÃO e SEGURANÇA na gestão do nosso condomínio, agora utilizamos o aplicativo CMINIO e nosso Grupo Oficial no WhatsApp.
+Olá, moradores!
+Para garantir mais TRANSPARÊNCIA, ORGANIZAÇÃO e SEGURANÇA no nosso condomínio, agora usamos o CMINIO junto com nosso Grupo Oficial no WhatsApp.
 
-• Grupo do WhatsApp: ${condo.whatsappGroupUrl || "(adicione o link nas configurações)"}
-• Link do App CMINIO (fixado no topo do grupo): ${originUrl}/?condo=${condo.number}
+• Acesse por este link (fixado no topo do grupo): ${originUrl}/?condo=${condo.number}
 • Número do Condomínio: ${condo.number}
-• Valor mensal do condomínio: R$ ${condo.monthlyFee.toFixed(2)} (vencimento dia ${condo.dueDay})
-• Chave Pix do Síndico: ${condo.pixKey || "(adicione sua chave Pix)"}
 
-Atenciosamente,
-${condo.sindicoName} — Síndico`;
+No primeiro acesso, basta tocar em "Primeiro Acesso", selecionar o número do seu apartamento e criar seu e-mail e senha. Lá dentro você acompanha seus pagamentos, avisos, eventos e documentos do prédio!
+
+Um abraço,
+${condo.sindicoName} — Síndico(a)`;
 
   async function uploadFileSafe(path: string, file: File): Promise<string> {
     try {
@@ -1082,7 +1081,7 @@ ${condo.sindicoName} — Síndico`;
           >
             <h3 className="font-bold text-[#f4f7f2] flex items-center gap-2">
               <FileText className="w-4 h-4 text-[#f4d35e]" />
-              Publicar Documentos Oficiais (Regimento, Eleição, Planta)
+              Regimento, Eleição, Planta (gerados automaticamente) Quer alterar?
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <select
@@ -1173,12 +1172,12 @@ ${condo.sindicoName} — Síndico`;
             )}
           </form>
 
-          {/* Modelo do Ofício e Link Direto */}
+          {/* Modelo do Texto de Convite e Link Direto */}
           <div className="chalk-card p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="font-bold text-[#f4f7f2] flex items-center gap-2">
                 <ClipboardList className="w-4 h-4 text-[#f4d35e]" />
-                Ofício e Link do Condomínio
+                Texto para Convidar Moradores
               </h3>
               <div className="flex flex-wrap gap-2">
                 <button
@@ -1214,7 +1213,7 @@ ${condo.sindicoName} — Síndico`;
                   className="flex items-center gap-1 rounded-lg bg-[#f4d35e] text-[#183628] px-3 py-1.5 text-xs font-bold cursor-pointer"
                 >
                   <Copy className="w-3.5 h-3.5" />
-                  {copiedLetter ? "Copiado!" : "Copiar Ofício"}
+                  {copiedLetter ? "Copiado!" : "Copiar Texto"}
                 </button>
               </div>
             </div>
