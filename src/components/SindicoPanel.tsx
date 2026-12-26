@@ -35,6 +35,7 @@ import { InstagramShell, NavItem } from "@/components/InstagramShell";
 import { MonthlyCashSummary } from "@/components/MonthlyCashSummary";
 import { auth } from "@/lib/firebase";
 import { MinioState } from "@/lib/demo-store";
+import { resizeCondoCoverImage } from "@/lib/image-utils";
 import {
   buildAgreementDocumentText,
   buildOfficialDocTemplate,
@@ -317,9 +318,10 @@ ${condo.sindicoName} — Síndico`;
   async function handleImageUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
+    const optimized = await resizeCondoCoverImage(file);
     const url = await uploadFileSafe(
-      `condos/${condo.id}/cover-${Date.now()}-${file.name}`,
-      file
+      `condos/${condo.id}/cover-${Date.now()}-${optimized.name}`,
+      optimized
     );
     await updateCondoField({ imageUrl: url });
   }

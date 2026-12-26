@@ -25,12 +25,21 @@ export const metadata: Metadata = {
     title: "CMINIO — Gestão Simples de Condomínios Populares",
     description:
       "Transparência, organização e segurança no seu condomínio: Pix direto ao síndico, votação online, quadro de recados e documentos com histórico.",
+    images: [
+      {
+        url: "/opengraph-image",
+        width: 1200,
+        height: 630,
+        alt: "CMINIO — Gestão Simples de Condomínios Populares",
+      },
+    ],
   },
   twitter: {
     card: "summary_large_image",
     title: "CMINIO — Gestão Simples de Condomínios Populares",
     description:
       "Transparência, organização e segurança para condomínios populares.",
+    images: ["/opengraph-image"],
   },
 };
 

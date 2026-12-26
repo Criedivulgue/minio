@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   Copy,
   DollarSign,
+  ImagePlus,
   MessageCircle,
   PlusCircle,
   Power,
@@ -17,6 +18,7 @@ import {
 } from "lucide-react";
 import { InstagramShell, NavItem } from "@/components/InstagramShell";
 import { MinioState } from "@/lib/demo-store";
+import { resizeCondoCoverImage } from "@/lib/image-utils";
 import {
   createCondominiumInDb,
   deleteCondominiumCascadeInDb,
@@ -25,6 +27,7 @@ import {
   saveUserProfile,
   updateCondominiumInDb,
   updatePlatformInvoiceInDb,
+  uploadCondoFile,
 } from "@/lib/firestore-service";
 import { Condominium, UserProfile } from "@/types/minio";
 
@@ -49,6 +52,7 @@ export function SuperAdminPanel({
   const [billingCycle, setBillingCycle] = useState<"mensal" | "anual">(
     "mensal"
   );
+  const [newImageFile, setNewImageFile] = useState<File | null>(null);
   const [feedback, setFeedback] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -146,12 +150,33 @@ export function SuperAdminPanel({
     try {
       const cleanEmail = sindicoEmail.trim().toLowerCase();
       const condoId = `condo-${newNumber.trim()}-${Date.now()}`;
+      let imageUrl =
+        "https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?auto=format&fit=crop&w=800&q=80";
+
+      if (newImageFile) {
+        const optimized = await resizeCondoCoverImage(newImageFile);
+        try {
+          imageUrl = await uploadCondoFile(
+            `condos/${condoId}/cover-${Date.now()}-${optimized.name}`,
+            optimized
+          );
+        } catch {
+          imageUrl = await new Promise<string>((resolve) => {
+            const reader = new FileReader();
+            reader.onload = () =>
+              resolve(
+                typeof reader.result === "string" ? reader.result : imageUrl
+              );
+            reader.readAsDataURL(optimized);
+          });
+        }
+      }
+
       const newCondo: Condominium = {
         id: condoId,
         number: newNumber.trim(),
         name: newName.trim(),
-        imageUrl:
-          "https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?auto=format&fit=crop&w=800&q=80",
+        imageUrl,
         whatsappGroupUrl: "",
         pixKey: "",
         monthlyFee: 100,
@@ -185,6 +210,7 @@ export function SuperAdminPanel({
       setSindicoName("");
       setSindicoEmail("");
       setSindicoPassword("");
+      setNewImageFile(null);
       setFeedback(
         `Condomínio #${newCondo.number} e conta do Síndico (${cleanEmail}) criados no Firebase!`
       );
@@ -290,6 +316,19 @@ export function SuperAdminPanel({
                 onChange={(e) => setSindicoPassword(e.target.value)}
                 className="chalk-input px-3 py-2 text-sm sm:col-span-2"
               />
+              <div className="sm:col-span-2">
+                <label className="block text-xs text-[#c2d4c8] mb-1">
+                  Foto do Condomínio (opcional — exibida na tela de login)
+                </label>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) =>
+                    setNewImageFile(e.target.files?.[0] || null)
+                  }
+                  className="text-xs text-[#c2d4c8] file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-[#26533e] file:text-[#f4d35e] file:font-bold cursor-pointer"
+                />
+              </div>
             </div>
 
             {feedback && (
@@ -334,46 +373,87 @@ export function SuperAdminPanel({
               return (
                 <div key={c.id} className="chalk-card p-4 space-y-3">
                   <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
-                    <div>
-                      <span className="text-xs font-extrabold text-[#f4d35e]">
-                        #{c.number} • {c.billingCycle.toUpperCase()}
-                      </span>
-                      <h3 className="text-base font-bold text-[#f4f7f2]">
-                        {c.name}
-                      </h3>
-                      <p className="text-xs text-[#c2d4c8]">
-                        Síndico: {c.sindicoName} ({c.sindicoEmail}) •{" "}
-                        {aptCount} apto(s) ativos
-                      </p>
-                      <p className="text-[11px] text-[#c2d4c8] mt-1">
-                        Link direto: <code>/?condo={c.number}</code>
-                      </p>
-                      <div className="flex flex-wrap gap-2 mt-2">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            navigator.clipboard?.writeText(
-                              buildSindicoInviteText(c)
-                            );
-                            setCopiedInviteId(c.id);
-                            setTimeout(() => setCopiedInviteId(null), 2000);
-                          }}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#26533e] text-[#f4d35e] text-[11px] font-bold cursor-pointer"
-                        >
-                          <Copy className="w-3 h-3" />
-                          {copiedInviteId === c.id
-                            ? "Convite Copiado!"
-                            : "Copiar Convite do Síndico"}
-                        </button>
-                        <a
-                          href={`https://wa.me/?text=${encodeURIComponent(buildSindicoInviteText(c))}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#25D366] text-[#0b2617] text-[11px] font-bold"
-                        >
-                          <MessageCircle className="w-3 h-3" />
-                          Chamar no WhatsApp
-                        </a>
+                    <div className="flex items-start gap-3">
+                      <img
+                        src={c.imageUrl}
+                        alt={c.name}
+                        className="w-12 h-12 rounded-xl object-cover border border-[#f4d35e]/40 shrink-0 mt-0.5"
+                      />
+                      <div>
+                        <span className="text-xs font-extrabold text-[#f4d35e]">
+                          #{c.number} • {c.billingCycle.toUpperCase()}
+                        </span>
+                        <h3 className="text-base font-bold text-[#f4f7f2]">
+                          {c.name}
+                        </h3>
+                        <p className="text-xs text-[#c2d4c8]">
+                          Síndico: {c.sindicoName} ({c.sindicoEmail}) •{" "}
+                          {aptCount} apto(s) ativos
+                        </p>
+                        <p className="text-[11px] text-[#c2d4c8] mt-1">
+                          Link direto: <code>/?condo={c.number}</code>
+                        </p>
+                        <div className="flex flex-wrap gap-2 mt-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              navigator.clipboard?.writeText(
+                                buildSindicoInviteText(c)
+                              );
+                              setCopiedInviteId(c.id);
+                              setTimeout(() => setCopiedInviteId(null), 2000);
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#26533e] text-[#f4d35e] text-[11px] font-bold cursor-pointer"
+                          >
+                            <Copy className="w-3 h-3" />
+                            {copiedInviteId === c.id
+                              ? "Convite Copiado!"
+                              : "Copiar Convite do Síndico"}
+                          </button>
+                          <a
+                            href={`https://wa.me/?text=${encodeURIComponent(buildSindicoInviteText(c))}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#25D366] text-[#0b2617] text-[11px] font-bold"
+                          >
+                            <MessageCircle className="w-3 h-3" />
+                            Chamar no WhatsApp
+                          </a>
+                          <label className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/10 text-[#f4f7f2] text-[11px] font-bold cursor-pointer">
+                            <ImagePlus className="w-3 h-3 text-[#f4d35e]" />
+                            Alterar Foto
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="hidden"
+                              onChange={async (e) => {
+                                const file = e.target.files?.[0];
+                                if (!file) return;
+                                const optimized =
+                                  await resizeCondoCoverImage(file);
+                                try {
+                                  const url = await uploadCondoFile(
+                                    `condos/${c.id}/cover-${Date.now()}-${optimized.name}`,
+                                    optimized
+                                  );
+                                  await updateCondominiumInDb(c.id, {
+                                    imageUrl: url,
+                                  });
+                                } catch {
+                                  const reader = new FileReader();
+                                  reader.onload = async () => {
+                                    if (typeof reader.result === "string") {
+                                      await updateCondominiumInDb(c.id, {
+                                        imageUrl: reader.result,
+                                      });
+                                    }
+                                  };
+                                  reader.readAsDataURL(optimized);
+                                }
+                              }}
+                            />
+                          </label>
+                        </div>
                       </div>
                     </div>
 

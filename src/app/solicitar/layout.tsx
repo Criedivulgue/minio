@@ -12,6 +12,21 @@ export const metadata: Metadata = {
     title: "Solicite um CMINIO para seu Condomínio",
     description:
       "Pix direto ao síndico, semáforo de pagamentos, votação de orçamentos, documentos com histórico e integração com WhatsApp.",
+    images: [
+      {
+        url: "/opengraph-image",
+        width: 1200,
+        height: 630,
+        alt: "Solicite um CMINIO para seu Condomínio",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Solicite um CMINIO para seu Condomínio",
+    description:
+      "Pix direto ao síndico, semáforo de pagamentos, votação de orçamentos e integração com WhatsApp.",
+    images: ["/opengraph-image"],
   },
 };
 
