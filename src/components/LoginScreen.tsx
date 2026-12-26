@@ -38,6 +38,7 @@ export function LoginScreen({
   onLogin,
 }: LoginScreenProps) {
   const [mode, setMode] = useState<"login" | "first_access">("login");
+  const isCondoLocked = Boolean(initialCondoNumber.trim());
   const [condoNumber, setCondoNumber] = useState(initialCondoNumber);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -357,17 +358,28 @@ export function LoginScreen({
             <form onSubmit={handleSubmit} className="p-5 space-y-3.5">
               <div>
                 <label className="block text-xs font-semibold text-[#c2d4c8] mb-1">
-                  Número do Condomínio (fixo pelo link)
+                  {isCondoLocked
+                    ? "Número do Condomínio (fixo pelo link)"
+                    : "Número do Condomínio"}
                 </label>
                 <div className="relative">
                   <Building2 className="w-4 h-4 text-[#f4d35e] absolute left-3 top-3" />
                   <input
                     type="text"
                     value={condoNumber}
-                    onChange={(e) => setCondoNumber(e.target.value)}
+                    readOnly={isCondoLocked}
+                    tabIndex={isCondoLocked ? -1 : undefined}
+                    onChange={(e) => {
+                      if (!isCondoLocked) setCondoNumber(e.target.value);
+                    }}
                     placeholder="Ex: 1042 (Super Admin pode deixar vazio)"
-                    className="chalk-input w-full pl-9 pr-3 py-2.5 text-sm font-bold tracking-wider"
+                    className={`chalk-input w-full pl-9 pr-9 py-2.5 text-sm font-bold tracking-wider ${
+                      isCondoLocked ? "cursor-not-allowed opacity-85" : ""
+                    }`}
                   />
+                  {isCondoLocked && (
+                    <Lock className="w-3.5 h-3.5 text-[#c2d4c8]/70 absolute right-3 top-3.5" />
+                  )}
                 </div>
               </div>
 
@@ -438,20 +450,31 @@ export function LoginScreen({
             >
               <div>
                 <label className="block text-xs font-semibold text-[#c2d4c8] mb-1">
-                  Número do Condomínio
+                  {isCondoLocked
+                    ? "Número do Condomínio (fixo pelo link)"
+                    : "Número do Condomínio"}
                 </label>
                 <div className="relative">
                   <Building2 className="w-4 h-4 text-[#f4d35e] absolute left-3 top-3" />
                   <input
                     type="text"
                     value={condoNumber}
+                    readOnly={isCondoLocked}
+                    tabIndex={isCondoLocked ? -1 : undefined}
                     onChange={(e) => {
-                      setCondoNumber(e.target.value);
-                      setSelectedAptId("");
+                      if (!isCondoLocked) {
+                        setCondoNumber(e.target.value);
+                        setSelectedAptId("");
+                      }
                     }}
                     placeholder="Digite o nº do condomínio (ex: 1042)"
-                    className="chalk-input w-full pl-9 pr-3 py-2.5 text-sm font-bold tracking-wider"
+                    className={`chalk-input w-full pl-9 pr-9 py-2.5 text-sm font-bold tracking-wider ${
+                      isCondoLocked ? "cursor-not-allowed opacity-85" : ""
+                    }`}
                   />
+                  {isCondoLocked && (
+                    <Lock className="w-3.5 h-3.5 text-[#c2d4c8]/70 absolute right-3 top-3.5" />
+                  )}
                 </div>
               </div>
 
