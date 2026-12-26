@@ -423,7 +423,7 @@ export default function HomePage() {
           totalSteps: 5,
           statusBadge: "Ainda não ativo para moradores",
           message:
-            "Passo 3 de 5: Na aba Config, aproveite para conhecer os 3 documentos básicos (Regimento Interno, Ofício de Eleição e Planta Padrão) — você pode baixar os modelos e publicar como desejar (se não publicar, o modelo padrão já fica disponível para todos). Agora, role até 'Apartamentos' e cadastre o 1º apartamento!",
+            "Passo 3 de 5: Na aba Config, aproveite para conhecer os 3 documentos básicos (Regimento Interno, Ofício de Eleição e Planta Padrão) — você pode baixar os modelos e publicar como desejar (se não publicar, o modelo padrão já fica disponível para todos). Agora, role até 'Apartamentos' e cadastre o 1º apartamento (basta o número — cada morador preencherá seus dados no Primeiro Acesso!).",
           actionLabel:
             sindicoTab === "config" ? undefined : "Ir para Config",
           onAction: () => handleSindicoTabChange("config"),

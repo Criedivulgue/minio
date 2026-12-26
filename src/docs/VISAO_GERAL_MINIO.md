@@ -1,11 +1,11 @@
-# Mínio — Visão Geral, Regras de Negócio e Arquitetura
+# CMINIO — Visão Geral, Regras de Negócio e Arquitetura
 
-Documento de referência contínua do projeto **Mínio**, atualizado após a conclusão dos Lotes 1, 2, 3, polimentos e implantação das regras de segurança.
+Documento de referência contínua do projeto **CMINIO** (`https://cminio.com.br`), atualizado com todos os fluxos de Onboarding, Primeiro Acesso, Acordos, Documentos e Assinatura Fixa.
 
 ---
 
-## 1. O que é o Mínio?
-O **Mínio** é um sistema simples, acessível e transparente para gerenciar **condomínios populares**, funcionando tanto em **celulares** quanto em **computadores** (Web App responsivo).
+## 1. O que é o CMINIO?
+O **CMINIO** é um sistema simples, acessível e transparente para gerenciar **condomínios populares**, funcionando tanto em **celulares** quanto em **computadores** (Web App responsivo).
 
 Seu objetivo principal é resolver a gestão do dia a dia com baixo custo e zero complexidade, integrando-se naturalmente ao **Grupo de WhatsApp** que os moradores já utilizam.
 
@@ -42,8 +42,8 @@ Menu estilo Instagram: `Home` • `Conta` • `Eventos` • `Despesas` • `Esta
   * **Recibo de Quitação:** Para itens já pagos, exibe o botão **Ver Recibo de Quitação** com os dados do pagamento e confirmação do síndico.
 * **Conta:** Dados do morador, apartamento, condomínio e seção **Registrar Ocorrência ao Síndico** (com acompanhamento de status Aberta/Resolvida).
 * **Eventos:** Visualiza reuniões e **assembleias obrigatórias**, **sinaliza ciência** do evento, acompanha seu status (*Aguardando ciência* / *Ciência sinalizada* / *Presença confirmada pelo Síndico*) e abre **atas e áudios** anexados.
-* **Despesas:** Exibe o **Resumo de Caixa do Mês (`Entrou x Saiu = Saldo`)**, acompanha notas fiscais/recibos de despesas e vota em **orçamentos online** (1 voto por usuário, com regra de aprovação automática após o prazo quando não há votos contrários).
-* **Estatuto:** Consulta documentos oficiais públicos do condomínio (estatuto, ofício de eleição, planta padrão e exceções).
+* **Despesas:** Exibe o **Resumo de Caixa do Mês (`Entrou x Saiu = Saldo`)**, acompanha notas fiscais/recibos de despesas e vota em **orçamentos online** (1 voto por usuário, justificativa obrigatória ao votar **Contra** e aprovação automática após o prazo sem votos contrários).
+* **Estatuto:** Consulta os 3 documentos básicos (**Regimento Interno**, **Ofício de Eleição do Síndico** e **Planta Padrão dos Aptos**) — exibindo o **Modelo Padrão** automaticamente caso o Síndico ainda não tenha publicado versão própria, sempre com **data da última alteração** e **histórico de versões** em caixa com rolagem.
 
 ### 4.2. Síndico
 Menu: `Pagamentos` • `Config` • `Financeiro` • `Eventos` • `Planos`
@@ -52,9 +52,9 @@ Menu: `Pagamentos` • `Config` • `Financeiro` • `Eventos` • `Planos`
   * Filtro rápido (**Todos / A vencer / Vencidos / Pagos**).
   * Visualiza recibos/comprovantes enviados pelos moradores e **dá baixa manualmente** após confirmar o recebimento do Pix na conta bancária.
 * **Config:**
-  * Cadastro de apartamentos, proprietários e residentes (com criação de acesso e campo opcional de **pendência/débito inicial**). **Regra de integridade:** pode adicionar, **editar** morador/e-mail ou *esconder/mostrar*, **nunca deletar**.
-  * Upload da **imagem do condomínio** (exibida no login e header) e **Quadro de Recados** fixado na Home dos moradores.
-  * **Baixar Modelo** e upload de **documentos oficiais** (Estatuto, Ofício de Eleição, Planta Padrão e Planta Exceção).
+  * Cadastro de apartamentos (basta o número da unidade; os próprios moradores preenchem seus dados no Primeiro Acesso), com **bandeira `PROPRIETÁRIO` / `INQUILINO`**, dados completos do proprietário, campo opcional de **pendência/débito inicial** e botão **Corrigir Ocupação** com motivo e histórico documentado (`occupationHistory`) — **nunca deletar**.
+  * Upload da **imagem do condomínio**, alteração de **e-mail e senha temporários** e **Quadro de Recados** (máx. 200 caracteres) fixado na Home dos moradores.
+  * **Baixar Modelo** e upload dos **3 documentos oficiais** (**Regimento Interno**, **Ofício de Eleição do Síndico** puxando automaticamente todos os apartamentos ativos para assinatura, e **Planta Padrão dos Aptos**), com **Subtítulo (opcional)** e histórico versionado sem exclusão.
   * Campo da **chave Pix** e **link do Grupo do WhatsApp**.
   * Definição do **valor do condomínio** e das **datas limite** (mensalidade e taxas).
   * **Modelo de Ofício / Carta Convite** com atalhos para **Copiar Link**, **WhatsApp** e **Copiar Ofício**.
@@ -70,9 +70,9 @@ Menu: `Pagamentos` • `Config` • `Financeiro` • `Eventos` • `Planos`
 
 ### 4.3. Super Admin
 Conta configurada: `criedivulguee@gmail.com`
-* **Condomínios:** Cria novos condomínios e a primeira conta (Síndico), **ativa/desativa** o aplicativo por condomínio e pode ativar o **Modo Manutenção** com aviso personalizado (exibindo a chave Pix para o síndico regularizar).
+* **Condomínios:** Cria novos condomínios e a conta inicial do Síndico (e-mail temporário automático `sindicancia<nome>@cminio.com.br` + convite pronto para WhatsApp), **ativa/desativa**, ativa **Modo Manutenção** com aviso personalizado e possui **Exclusão Segura** com confirmação pelo número do condomínio.
 * **Financeiro da Plataforma:**
-  * Cadastra sua **Chave Pix**, o **Valor Fixo do Pagamento Mensal**, o **Valor Fixo do Pagamento Anual** e o **Dia Padrão de Vencimento** (`platform_config/global`), independente da quantidade de apartamentos do condomínio.
+  * Cadastra sua **Chave Pix**, **WhatsApp de Contato / Solicitações**, **Valor Fixo do Pagamento Mensal**, **Valor Fixo do Pagamento Anual** e **Dia Padrão de Vencimento** (`platform_config/global`), independente da quantidade de apartamentos.
   * Para cada condomínio, apenas define se o plano ativo é **Mensal** ou **Anual** (sem geração manual avulsa de meses).
   * Acompanha o **histórico de pagamentos** (`platform_invoices`) informados pelos síndicos e confirma o recebimento.
 * **Uso da IA:** Acompanha o total de perguntas respondidas pela IA em tempo real (`ai_usage`).

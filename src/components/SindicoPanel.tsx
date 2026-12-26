@@ -290,7 +290,7 @@ ${condo.sindicoName} — Síndico`;
           id: `pay-condo-${currentMonthRef}-${apt.number}-${Date.now()}`,
           condoId: condo.id,
           apartmentNumber: apt.number,
-          residentName: apt.residentName,
+          residentName: apt.residentName || "Aguardando 1º acesso",
           type: "condominio",
           title: `Condomínio ${currentMonthRef}`,
           monthRef: currentMonthRef,
