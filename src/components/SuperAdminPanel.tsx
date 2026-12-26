@@ -5,16 +5,20 @@ import {
   AlertTriangle,
   Bot,
   Building2,
+  Check,
   CheckCircle2,
   Copy,
   DollarSign,
   ImagePlus,
+  LogIn,
   MessageCircle,
+  Pencil,
   PlusCircle,
   Power,
   Shield,
   Trash2,
   Wrench,
+  X,
 } from "lucide-react";
 import { InstagramShell, NavItem } from "@/components/InstagramShell";
 import { MinioState } from "@/lib/demo-store";
@@ -35,12 +39,14 @@ interface SuperAdminPanelProps {
   user: UserProfile;
   state: MinioState;
   onLogout: () => void;
+  onAccessAsSindico?: (condo: Condominium) => void;
 }
 
 export function SuperAdminPanel({
   user,
   state,
   onLogout,
+  onAccessAsSindico,
 }: SuperAdminPanelProps) {
   const [activeTab, setActiveTab] = useState("condos");
 
@@ -78,6 +84,9 @@ export function SuperAdminPanel({
   const [confirmDeleteText, setConfirmDeleteText] = useState("");
   const [isDeleting, setIsDeleting] = useState(false);
   const [copiedInviteId, setCopiedInviteId] = useState<string | null>(null);
+  const [editingCondoId, setEditingCondoId] = useState<string | null>(null);
+  const [editingCondoName, setEditingCondoName] = useState("");
+  const [savingRename, setSavingRename] = useState(false);
 
   function suggestSindicoEmail(fullName: string): string {
     const tokens = fullName
@@ -388,9 +397,70 @@ export function SuperAdminPanel({
                         <span className="text-xs font-extrabold text-[#f4d35e]">
                           #{c.number} • {c.billingCycle.toUpperCase()}
                         </span>
-                        <h3 className="text-base font-bold text-[#f4f7f2]">
-                          {c.name}
-                        </h3>
+                        {editingCondoId === c.id ? (
+                          <form
+                            onSubmit={async (e) => {
+                              e.preventDefault();
+                              const trimmed = editingCondoName.trim();
+                              if (!trimmed || savingRename) return;
+                              setSavingRename(true);
+                              try {
+                                await updateCondominiumInDb(c.id, {
+                                  name: trimmed,
+                                });
+                                setEditingCondoId(null);
+                              } finally {
+                                setSavingRename(false);
+                              }
+                            }}
+                            className="flex flex-wrap items-center gap-1.5 mt-1 mb-1"
+                          >
+                            <input
+                              type="text"
+                              value={editingCondoName}
+                              onChange={(e) =>
+                                setEditingCondoName(e.target.value)
+                              }
+                              autoFocus
+                              className="chalk-input px-2.5 py-1 text-sm font-bold text-[#f4f7f2] w-48 sm:w-64"
+                              placeholder="Nome do condomínio"
+                            />
+                            <button
+                              type="submit"
+                              disabled={savingRename || !editingCondoName.trim()}
+                              title="Salvar nome"
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#f4d35e] text-[#183628] text-xs font-bold cursor-pointer disabled:opacity-50"
+                            >
+                              <Check className="w-3.5 h-3.5" />
+                              Salvar
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditingCondoId(null)}
+                              title="Cancelar"
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/10 text-[#c2d4c8] text-xs font-bold cursor-pointer"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          </form>
+                        ) : (
+                          <div className="flex items-center gap-2">
+                            <h3 className="text-base font-bold text-[#f4f7f2]">
+                              {c.name}
+                            </h3>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingCondoId(c.id);
+                                setEditingCondoName(c.name);
+                              }}
+                              title="Alterar nome do condomínio"
+                              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-white/5 hover:bg-white/15 text-[#c2d4c8] hover:text-[#f4d35e] text-[11px] cursor-pointer transition"
+                            >
+                              <Pencil className="w-3 h-3" />
+                            </button>
+                          </div>
+                        )}
                         <p className="text-xs text-[#c2d4c8]">
                           Síndico: {c.sindicoName} ({c.sindicoEmail}) •{" "}
                           {aptCount} apto(s) ativos
@@ -462,7 +532,19 @@ export function SuperAdminPanel({
                       </div>
                     </div>
 
-                    <div className="flex gap-2 shrink-0">
+                    <div className="flex flex-wrap gap-2 shrink-0">
+                      {onAccessAsSindico && (
+                        <button
+                          type="button"
+                          onClick={() => onAccessAsSindico(c)}
+                          title="Entrar diretamente no painel deste Síndico"
+                          className="flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-[#f4d35e] text-[#183628] hover:brightness-105 cursor-pointer"
+                        >
+                          <LogIn className="w-3.5 h-3.5" />
+                          Acessar como Síndico
+                        </button>
+                      )}
+
                       <button
                         type="button"
                         onClick={() => handleToggleMaintenance(c)}

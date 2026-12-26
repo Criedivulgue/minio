@@ -63,6 +63,9 @@ export function HomeClient() {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
   const [urlCondoNumber, setUrlCondoNumber] = useState<string>("");
+  const [impersonatedCondoId, setImpersonatedCondoId] = useState<string | null>(
+    null
+  );
   const [sindicoTab, setSindicoTab] = useState<string>("home");
   const [visitedSindicoTabs, setVisitedSindicoTabs] = useState<string[]>([]);
   const [showOnboardingComplete, setShowOnboardingComplete] = useState(false);
@@ -223,6 +226,7 @@ export function HomeClient() {
 
   async function handleLogout() {
     await signOut(auth);
+    setImpersonatedCondoId(null);
     setUser(null);
   }
 
@@ -511,6 +515,47 @@ export function HomeClient() {
     }
   }
 
+  const impersonatedCondo =
+    user.role === "super_admin" && impersonatedCondoId
+      ? state.condominiums.find((c) => c.id === impersonatedCondoId)
+      : undefined;
+
+  if (impersonatedCondo) {
+    const impersonatedUser: UserProfile = {
+      ...user,
+      name: impersonatedCondo.sindicoName || "Síndico",
+      role: "sindico",
+      condoId: impersonatedCondo.id,
+      condoNumber: impersonatedCondo.number,
+    };
+
+    return (
+      <>
+        <div className="sticky top-0 z-50 bg-[#f4d35e] text-[#183628] px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-xs font-extrabold shadow-md">
+          <span>
+            Modo Super Admin — Visualizando como Síndico de #
+            {impersonatedCondo.number} ({impersonatedCondo.name})
+          </span>
+          <button
+            type="button"
+            onClick={() => setImpersonatedCondoId(null)}
+            className="px-3 py-1 rounded-lg bg-[#183628] text-[#f4d35e] hover:brightness-110 cursor-pointer"
+          >
+            ← Voltar ao Super Admin
+          </button>
+        </div>
+        <SindicoPanel
+          user={impersonatedUser}
+          condo={impersonatedCondo}
+          state={state}
+          activeTab={sindicoTab}
+          onTabChange={handleSindicoTabChange}
+          onLogout={handleLogout}
+        />
+      </>
+    );
+  }
+
   return (
     <>
       {user.role === "super_admin" ? (
@@ -518,6 +563,10 @@ export function HomeClient() {
           user={user}
           state={state}
           onLogout={handleLogout}
+          onAccessAsSindico={(c) => {
+            setImpersonatedCondoId(c.id);
+            setSindicoTab("home");
+          }}
         />
       ) : user.role === "sindico" && activeCondo ? (
         <SindicoPanel

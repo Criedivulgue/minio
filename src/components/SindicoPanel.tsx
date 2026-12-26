@@ -851,6 +851,18 @@ ${condo.sindicoName} — Síndico(a)`;
             </h2>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+              <div className="sm:col-span-2">
+                <label className="block text-xs text-[#c2d4c8] mb-1">
+                  Nome do Condomínio
+                </label>
+                <input
+                  type="text"
+                  value={condo.name}
+                  onChange={(e) => updateCondoField({ name: e.target.value })}
+                  placeholder="Ex: Residencial Jardim das Flores"
+                  className="chalk-input w-full px-3 py-2 text-sm font-bold"
+                />
+              </div>
               <div>
                 <label className="block text-xs text-[#c2d4c8] mb-1">
                   Chave Pix do Síndico
