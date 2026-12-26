@@ -34,8 +34,10 @@ service cloud.firestore {
     }
 
     match /apartments/{aptId} {
-      allow read: if belongsToCondo(resource.data.condoId);
-      allow create, update: if isSindicoOf(request.resource.data.condoId);
+      allow read: if true; // Necessário para listar unidades no Primeiro Acesso
+      allow create: if isSindicoOf(request.resource.data.condoId);
+      allow update: if isSindicoOf(request.resource.data.condoId)
+        || (isSignedIn() && resource.data.activated != true && request.resource.data.residentEmail == request.auth.token.email);
       allow delete: if isSuperAdmin(); // Síndico nunca deleta apartamentos; apenas Super Admin em exclusão total
     }
 

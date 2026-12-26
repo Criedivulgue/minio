@@ -221,6 +221,22 @@ export async function updateApartmentInDb(
   await updateDoc(doc(db, "apartments", aptId), patch);
 }
 
+export async function fetchCondoApartmentsForFirstAccess(
+  condoId: string
+): Promise<Apartment[]> {
+  const q = query(
+    collection(db, "apartments"),
+    where("condoId", "==", condoId)
+  );
+  const snaps = await getDocs(q);
+  return snaps.docs
+    .map((d) => ({ id: d.id, ...(d.data() as object) }) as Apartment)
+    .filter((a) => !a.hidden)
+    .sort((a, b) =>
+      a.number.localeCompare(b.number, undefined, { numeric: true })
+    );
+}
+
 export async function createPaymentInDb(payment: PaymentRecord): Promise<void> {
   await setDoc(doc(db, "payments", payment.id), payment);
 }

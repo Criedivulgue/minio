@@ -1,19 +1,30 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
+  createUserWithEmailAndPassword,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
 } from "firebase/auth";
-import { Building2, Lock, Mail, MessageCircle } from "lucide-react";
+import {
+  AlertTriangle,
+  Building2,
+  Lock,
+  Mail,
+  MessageCircle,
+  UserPlus,
+} from "lucide-react";
 import { CminioLogo } from "@/components/CminioLogo";
 import { auth } from "@/lib/firebase";
 import {
+  fetchCondoApartmentsForFirstAccess,
   resolveUserProfile,
+  saveUserProfile,
   SUPER_ADMIN_EMAIL,
+  updateApartmentInDb,
 } from "@/lib/firestore-service";
-import { Condominium, UserProfile } from "@/types/minio";
+import { Apartment, Condominium, UserProfile } from "@/types/minio";
 
 interface LoginScreenProps {
   condos: Condominium[];
@@ -26,6 +37,7 @@ export function LoginScreen({
   initialCondoNumber = "",
   onLogin,
 }: LoginScreenProps) {
+  const [mode, setMode] = useState<"login" | "first_access">("login");
   const [condoNumber, setCondoNumber] = useState(initialCondoNumber);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -33,7 +45,44 @@ export function LoginScreen({
   const [resetMsg, setResetMsg] = useState("");
   const [loading, setLoading] = useState(false);
 
+  // Estados do Primeiro Acesso do Residente
+  const [condoApts, setCondoApts] = useState<Apartment[]>([]);
+  const [loadingApts, setLoadingApts] = useState(false);
+  const [selectedAptId, setSelectedAptId] = useState("");
+  const [residentType, setResidentType] = useState<
+    "proprietario" | "inquilino"
+  >("proprietario");
+  const [ownerName, setOwnerName] = useState("");
+  const [ownerCpf, setOwnerCpf] = useState("");
+  const [ownerPhone, setOwnerPhone] = useState("");
+  const [residentName, setResidentName] = useState("");
+  const [residentCpf, setResidentCpf] = useState("");
+  const [termsAccepted, setTermsAccepted] = useState(false);
+
   const matchedCondo = condos.find((c) => c.number === condoNumber.trim());
+  const selectedApt = condoApts.find((a) => a.id === selectedAptId);
+  const isAptOccupied = Boolean(
+    selectedApt && (selectedApt.activated || selectedApt.residentEmail)
+  );
+
+  useEffect(() => {
+    if (mode !== "first_access" || !matchedCondo) {
+      setCondoApts([]);
+      return;
+    }
+    let active = true;
+    setLoadingApts(true);
+    fetchCondoApartmentsForFirstAccess(matchedCondo.id)
+      .then((list) => {
+        if (active) setCondoApts(list);
+      })
+      .finally(() => {
+        if (active) setLoadingApts(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [mode, matchedCondo]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -86,10 +135,112 @@ export function LoginScreen({
             "Super Admin não encontrado ou senha incorreta. Confira se criou criedivulguee@gmail.com no Firebase Authentication."
           );
         } else {
-          setError("E-mail ou senha inválidos. Confira os dados e tente novamente.");
+          setError(
+            "E-mail ou senha inválidos. Confira os dados e tente novamente."
+          );
         }
       } else {
         setError("Não foi possível entrar agora. Tente novamente.");
+      }
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleFirstAccessSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError("");
+
+    if (!matchedCondo) {
+      setError("Informe um número de condomínio válido.");
+      return;
+    }
+    if (!selectedApt) {
+      setError("Selecione o número do seu apartamento.");
+      return;
+    }
+    if (isAptOccupied) {
+      setError(
+        "Este apartamento já foi ocupado por outro acesso. Informe ao Síndico para corrigir."
+      );
+      return;
+    }
+
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail || !cleanEmail.includes("@")) {
+      setError("Informe um e-mail válido para seu acesso.");
+      return;
+    }
+    if (password.length < 6) {
+      setError("Crie uma senha com pelo menos 6 caracteres.");
+      return;
+    }
+
+    const finalOwnerName =
+      residentType === "proprietario"
+        ? ownerName.trim() || residentName.trim()
+        : ownerName.trim() || "Proprietário (a informar)";
+    const finalResidentName =
+      residentType === "proprietario"
+        ? ownerName.trim() || residentName.trim()
+        : residentName.trim();
+
+    if (!finalResidentName) {
+      setError("Informe o seu nome completo.");
+      return;
+    }
+    if (!termsAccepted) {
+      setError("Você precisa ler e marcar ciência dos termos para continuar.");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const cred = await createUserWithEmailAndPassword(
+        auth,
+        cleanEmail,
+        password
+      );
+      const nowIso = new Date().toLocaleString("pt-BR");
+
+      await updateApartmentInDb(selectedApt.id, {
+        residentType,
+        ownerName: finalOwnerName,
+        ownerCpf: ownerCpf.trim(),
+        ownerPhone: ownerPhone.trim(),
+        residentName: finalResidentName,
+        residentCpf:
+          residentType === "proprietario"
+            ? ownerCpf.trim()
+            : residentCpf.trim(),
+        residentEmail: cleanEmail,
+        activated: true,
+        activatedAt: nowIso,
+        termsAcceptedAt: nowIso,
+      });
+
+      const profile: UserProfile = {
+        uid: cred.user.uid,
+        name: finalResidentName,
+        email: cleanEmail,
+        role: "residente",
+        condoId: matchedCondo.id,
+        condoNumber: matchedCondo.number,
+        apartmentNumber: selectedApt.number,
+        residentType,
+      };
+      await saveUserProfile(profile);
+      onLogin(profile);
+    } catch (err: unknown) {
+      const code = (err as { code?: string })?.code;
+      if (code === "auth/email-already-in-use") {
+        setError(
+          "Este e-mail já possui uma conta. Volte para 'Entrar' ou use outro e-mail."
+        );
+      } else {
+        setError(
+          "Não foi possível concluir seu primeiro acesso. Confira os dados e tente novamente."
+        );
       }
     } finally {
       setLoading(false);
@@ -101,7 +252,9 @@ export function LoginScreen({
     setResetMsg("");
     const normalizedEmail = email.trim().toLowerCase();
     if (!normalizedEmail) {
-      setError("Digite seu e-mail acima antes de clicar em 'Esqueci minha senha'.");
+      setError(
+        "Digite seu e-mail acima antes de clicar em 'Esqueci minha senha'."
+      );
       return;
     }
     try {
@@ -110,7 +263,9 @@ export function LoginScreen({
         `Enviamos um link de redefinição de senha para ${normalizedEmail}. Verifique sua caixa de entrada ou spam.`
       );
     } catch {
-      setError("Não foi possível enviar o e-mail de recuperação. Confira o endereço.");
+      setError(
+        "Não foi possível enviar o e-mail de recuperação. Confira o endereço."
+      );
     }
   }
 
@@ -165,83 +320,337 @@ export function LoginScreen({
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="p-5 space-y-3.5">
-            <div>
-              <label className="block text-xs font-semibold text-[#c2d4c8] mb-1">
-                Número do Condomínio (fixo pelo link)
-              </label>
-              <div className="relative">
-                <Building2 className="w-4 h-4 text-[#f4d35e] absolute left-3 top-3" />
-                <input
-                  type="text"
-                  value={condoNumber}
-                  onChange={(e) => setCondoNumber(e.target.value)}
-                  placeholder="Ex: 1042 (Super Admin pode deixar vazio)"
-                  className="chalk-input w-full pl-9 pr-3 py-2.5 text-sm font-bold tracking-wider"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-[#c2d4c8] mb-1">
-                Seu E-mail
-              </label>
-              <div className="relative">
-                <Mail className="w-4 h-4 text-[#c2d4c8] absolute left-3 top-3" />
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="seunome@email.com"
-                  className="chalk-input w-full pl-9 pr-3 py-2.5 text-sm"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-[#c2d4c8] mb-1">
-                Sua Senha
-              </label>
-              <div className="relative">
-                <Lock className="w-4 h-4 text-[#c2d4c8] absolute left-3 top-3" />
-                <input
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="chalk-input w-full pl-9 pr-3 py-2.5 text-sm"
-                />
-              </div>
-            </div>
-
-            {error && (
-              <p className="text-xs text-[#fb7185] bg-[#fb7185]/10 border border-[#fb7185]/30 rounded-lg px-3 py-2">
-                {error}
-              </p>
-            )}
-
-            {resetMsg && (
-              <p className="text-xs text-emerald-300 bg-emerald-500/10 border border-emerald-400/30 rounded-lg px-3 py-2">
-                {resetMsg}
-              </p>
-            )}
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full rounded-xl bg-[#f4d35e] text-[#183628] font-extrabold py-3 text-sm hover:brightness-105 active:scale-[0.99] transition cursor-pointer disabled:opacity-50"
-            >
-              {loading ? "Entrando..." : "Entrar no CMINIO"}
-            </button>
-
+          {/* Alternador Entrar / Primeiro Acesso */}
+          <div className="grid grid-cols-2 border-b border-white/10 bg-[#142d21]/70 text-xs font-bold">
             <button
               type="button"
-              onClick={handleForgotPassword}
-              className="w-full text-center text-xs text-[#c2d4c8] hover:text-[#f4d35e] underline cursor-pointer pt-1"
+              onClick={() => {
+                setMode("login");
+                setError("");
+              }}
+              className={`py-2.5 cursor-pointer transition ${
+                mode === "login"
+                  ? "text-[#f4d35e] border-b-2 border-[#f4d35e] bg-[#204634]/50"
+                  : "text-[#c2d4c8]"
+              }`}
             >
-              Esqueci minha senha
+              Já tenho acesso
             </button>
-          </form>
+            <button
+              type="button"
+              onClick={() => {
+                setMode("first_access");
+                setError("");
+              }}
+              className={`py-2.5 flex items-center justify-center gap-1 cursor-pointer transition ${
+                mode === "first_access"
+                  ? "text-[#f4d35e] border-b-2 border-[#f4d35e] bg-[#204634]/50"
+                  : "text-[#c2d4c8]"
+              }`}
+            >
+              <UserPlus className="w-3.5 h-3.5" />
+              Primeiro Acesso
+            </button>
+          </div>
+
+          {mode === "login" ? (
+            <form onSubmit={handleSubmit} className="p-5 space-y-3.5">
+              <div>
+                <label className="block text-xs font-semibold text-[#c2d4c8] mb-1">
+                  Número do Condomínio (fixo pelo link)
+                </label>
+                <div className="relative">
+                  <Building2 className="w-4 h-4 text-[#f4d35e] absolute left-3 top-3" />
+                  <input
+                    type="text"
+                    value={condoNumber}
+                    onChange={(e) => setCondoNumber(e.target.value)}
+                    placeholder="Ex: 1042 (Super Admin pode deixar vazio)"
+                    className="chalk-input w-full pl-9 pr-3 py-2.5 text-sm font-bold tracking-wider"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#c2d4c8] mb-1">
+                  Seu E-mail
+                </label>
+                <div className="relative">
+                  <Mail className="w-4 h-4 text-[#c2d4c8] absolute left-3 top-3" />
+                  <input
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="seunome@email.com"
+                    className="chalk-input w-full pl-9 pr-3 py-2.5 text-sm"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#c2d4c8] mb-1">
+                  Sua Senha
+                </label>
+                <div className="relative">
+                  <Lock className="w-4 h-4 text-[#c2d4c8] absolute left-3 top-3" />
+                  <input
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="••••••••"
+                    className="chalk-input w-full pl-9 pr-3 py-2.5 text-sm"
+                  />
+                </div>
+              </div>
+
+              {error && (
+                <p className="text-xs text-[#fb7185] bg-[#fb7185]/10 border border-[#fb7185]/30 rounded-lg px-3 py-2">
+                  {error}
+                </p>
+              )}
+
+              {resetMsg && (
+                <p className="text-xs text-emerald-300 bg-emerald-500/10 border border-emerald-400/30 rounded-lg px-3 py-2">
+                  {resetMsg}
+                </p>
+              )}
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full rounded-xl bg-[#f4d35e] text-[#183628] font-extrabold py-3 text-sm hover:brightness-105 active:scale-[0.99] transition cursor-pointer disabled:opacity-50"
+              >
+                {loading ? "Entrando..." : "Entrar no CMINIO"}
+              </button>
+
+              <button
+                type="button"
+                onClick={handleForgotPassword}
+                className="w-full text-center text-xs text-[#c2d4c8] hover:text-[#f4d35e] underline cursor-pointer pt-1"
+              >
+                Esqueci minha senha
+              </button>
+            </form>
+          ) : (
+            <form
+              onSubmit={handleFirstAccessSubmit}
+              className="p-5 space-y-3 max-h-[70vh] overflow-y-auto"
+            >
+              <div>
+                <label className="block text-xs font-semibold text-[#c2d4c8] mb-1">
+                  Número do Condomínio
+                </label>
+                <div className="relative">
+                  <Building2 className="w-4 h-4 text-[#f4d35e] absolute left-3 top-3" />
+                  <input
+                    type="text"
+                    value={condoNumber}
+                    onChange={(e) => {
+                      setCondoNumber(e.target.value);
+                      setSelectedAptId("");
+                    }}
+                    placeholder="Digite o nº do condomínio (ex: 1042)"
+                    className="chalk-input w-full pl-9 pr-3 py-2.5 text-sm font-bold tracking-wider"
+                  />
+                </div>
+              </div>
+
+              {matchedCondo && (
+                <div>
+                  <label className="block text-xs font-semibold text-[#c2d4c8] mb-1">
+                    Selecione seu Apartamento
+                  </label>
+                  <select
+                    value={selectedAptId}
+                    onChange={(e) => setSelectedAptId(e.target.value)}
+                    className="chalk-input w-full px-3 py-2.5 text-sm"
+                  >
+                    <option value="">
+                      {loadingApts
+                        ? "Carregando apartamentos..."
+                        : condoApts.length === 0
+                          ? "Nenhum apartamento cadastrado pelo Síndico"
+                          : "Escolha o número do seu apartamento..."}
+                    </option>
+                    {condoApts.map((a) => {
+                      const occupied = Boolean(a.activated || a.residentEmail);
+                      return (
+                        <option key={a.id} value={a.id}>
+                          Apto {a.number}{" "}
+                          {occupied ? "(Já ocupado)" : "(Disponível)"}
+                        </option>
+                      );
+                    })}
+                  </select>
+                </div>
+              )}
+
+              {selectedApt && isAptOccupied && (
+                <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-400/40 text-xs space-y-2">
+                  <div className="flex items-start gap-2 text-rose-300 font-bold">
+                    <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span>
+                      O Apto {selectedApt.number} já foi ocupado por outro
+                      acesso.
+                    </span>
+                  </div>
+                  <p className="text-[#c2d4c8]">
+                    Se alguém selecionou o seu apartamento por erro, informe ao
+                    Síndico ({matchedCondo?.sindicoName}) para liberar a unidade
+                    no painel dele.
+                  </p>
+                  {matchedCondo?.whatsappGroupUrl && (
+                    <a
+                      href={matchedCondo.whatsappGroupUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#25D366] text-[#0b2617] font-bold px-3 py-1.5"
+                    >
+                      <MessageCircle className="w-3.5 h-3.5" />
+                      Avisar Síndico no Grupo WhatsApp
+                    </a>
+                  )}
+                </div>
+              )}
+
+              {selectedApt && !isAptOccupied && (
+                <>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#c2d4c8] mb-1">
+                      Você é:
+                    </label>
+                    <select
+                      value={residentType}
+                      onChange={(e) =>
+                        setResidentType(
+                          e.target.value as "proprietario" | "inquilino"
+                        )
+                      }
+                      className="chalk-input w-full px-3 py-2 text-sm font-semibold"
+                    >
+                      <option value="proprietario">
+                        Proprietário(a) morador(a)
+                      </option>
+                      <option value="inquilino">Inquilino(a)</option>
+                    </select>
+                  </div>
+
+                  {residentType === "proprietario" ? (
+                    <div className="space-y-2">
+                      <input
+                        type="text"
+                        placeholder="Seu nome completo"
+                        value={ownerName}
+                        onChange={(e) => setOwnerName(e.target.value)}
+                        className="chalk-input w-full px-3 py-2 text-sm"
+                      />
+                      <div className="grid grid-cols-2 gap-2">
+                        <input
+                          type="text"
+                          placeholder="Seu CPF (opcional)"
+                          value={ownerCpf}
+                          onChange={(e) => setOwnerCpf(e.target.value)}
+                          className="chalk-input px-3 py-2 text-xs"
+                        />
+                        <input
+                          type="text"
+                          placeholder="WhatsApp (opcional)"
+                          value={ownerPhone}
+                          onChange={(e) => setOwnerPhone(e.target.value)}
+                          className="chalk-input px-3 py-2 text-xs"
+                        />
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      <input
+                        type="text"
+                        placeholder="Seu nome completo (Inquilino)"
+                        value={residentName}
+                        onChange={(e) => setResidentName(e.target.value)}
+                        className="chalk-input w-full px-3 py-2 text-sm"
+                      />
+                      <div className="grid grid-cols-2 gap-2">
+                        <input
+                          type="text"
+                          placeholder="Seu CPF (opcional)"
+                          value={residentCpf}
+                          onChange={(e) => setResidentCpf(e.target.value)}
+                          className="chalk-input px-3 py-2 text-xs"
+                        />
+                        <input
+                          type="text"
+                          placeholder="Nome do Proprietário (se souber)"
+                          value={ownerName}
+                          onChange={(e) => setOwnerName(e.target.value)}
+                          className="chalk-input px-3 py-2 text-xs"
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  <input
+                    type="email"
+                    placeholder="Seu e-mail para acesso"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="chalk-input w-full px-3 py-2 text-sm"
+                  />
+                  <input
+                    type="password"
+                    placeholder="Crie sua senha (mín. 6 caracteres)"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="chalk-input w-full px-3 py-2 text-sm"
+                  />
+
+                  <label className="flex items-start gap-2 p-3 rounded-xl bg-[#142d21] border border-[#f4d35e]/30 text-[11px] text-[#c2d4c8] leading-relaxed cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={termsAccepted}
+                      onChange={(e) => setTermsAccepted(e.target.checked)}
+                      className="mt-0.5 shrink-0"
+                    />
+                    <span>
+                      Ao acessar, você confirma que forneceu suas informações
+                      corretamente e que{" "}
+                      <strong className="text-[#f4d35e]">
+                        {matchedCondo?.sindicoName}
+                      </strong>{" "}
+                      deste condomínio{" "}
+                      <strong className="text-[#f4f7f2]">
+                        {matchedCondo?.name}
+                      </strong>{" "}
+                      é reconhecido atualmente como o administrador temporário
+                      ou oficial desta unidade (em processo de eleição ou já
+                      estabelecido), e que a intenção de sua inclusão neste
+                      sistema é organizar e lhe proporcionar transparência e
+                      segurança na administração desta unidade (seus dados serão
+                      usados exclusivamente para essa finalidade).
+                    </span>
+                  </label>
+                </>
+              )}
+
+              {error && (
+                <p className="text-xs text-[#fb7185] bg-[#fb7185]/10 border border-[#fb7185]/30 rounded-lg px-3 py-2">
+                  {error}
+                </p>
+              )}
+
+              {selectedApt && !isAptOccupied && (
+                <button
+                  type="submit"
+                  disabled={loading || !termsAccepted}
+                  className="w-full rounded-xl bg-[#f4d35e] text-[#183628] font-extrabold py-3 text-sm hover:brightness-105 transition cursor-pointer disabled:opacity-40"
+                >
+                  {loading
+                    ? "Criando acesso..."
+                    : "Ativar Minha Conta e Entrar"}
+                </button>
+              )}
+            </form>
+          )}
         </div>
 
         <div className="text-center">

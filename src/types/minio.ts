@@ -44,6 +44,13 @@ export interface Condominium {
   createdAt: string;
 }
 
+export interface ApartmentOccupationHistory {
+  previousResident: string;
+  previousEmail: string;
+  reason: string;
+  date: string;
+}
+
 export interface Apartment {
   id: string;
   condoId: string;
@@ -55,6 +62,10 @@ export interface Apartment {
   residentName: string;
   residentCpf?: string;
   residentEmail: string;
+  activated?: boolean;
+  activatedAt?: string;
+  termsAcceptedAt?: string;
+  occupationHistory?: ApartmentOccupationHistory[];
   hidden: boolean; // Regra: síndico pode adicionar ou esconder, nunca deletar
 }
 

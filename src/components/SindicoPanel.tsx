@@ -168,6 +168,8 @@ export function SindicoPanel({
   const [editResidentName, setEditResidentName] = useState("");
   const [editResidentCpf, setEditResidentCpf] = useState("");
   const [editResidentEmail, setEditResidentEmail] = useState("");
+  const [releasingAptId, setReleasingAptId] = useState<string | null>(null);
+  const [releaseReason, setReleaseReason] = useState("");
   const [noticeText, setNoticeText] = useState(condo.noticeBoard || "");
   const [noticeSavedMsg, setNoticeSavedMsg] = useState("");
   const [newEmailInput, setNewEmailInput] = useState("");
@@ -384,21 +386,22 @@ ${condo.sindicoName} — Síndico`;
   async function handleAddApartment(e: React.FormEvent) {
     e.preventDefault();
     setAptMsg("");
+    if (!aptNumber.trim()) {
+      setAptMsg("Informe o número do apartamento.");
+      return;
+    }
+
     const finalOwnerName = ownerName.trim() || residentName.trim();
     const finalResidentName =
       residentType === "proprietario"
         ? finalOwnerName
         : residentName.trim() || finalOwnerName;
 
-    if (!aptNumber.trim() || !finalOwnerName) {
-      setAptMsg("Informe o número do apartamento e o nome do proprietário.");
-      return;
-    }
-
     const cleanEmail = residentEmail.trim().toLowerCase();
     const aptId = `apt-${condo.id}-${aptNumber.trim()}-${Date.now()}`;
     const finalResidentCpf =
       residentType === "proprietario" ? ownerCpf.trim() : residentCpf.trim();
+    const hasLogin = Boolean(cleanEmail && residentPassword.length >= 6);
 
     await createApartmentInDb({
       id: aptId,
@@ -411,14 +414,16 @@ ${condo.sindicoName} — Síndico`;
       residentName: finalResidentName,
       residentCpf: finalResidentCpf,
       residentEmail: cleanEmail,
+      activated: hasLogin,
+      ...(hasLogin ? { activatedAt: today } : {}),
       hidden: false,
     });
 
-    if (cleanEmail && residentPassword.length >= 6) {
+    if (hasLogin) {
       const uid = await provisionAuthUser(cleanEmail, residentPassword);
       await saveUserProfile({
         uid: uid || `res-${aptId}`,
-        name: finalResidentName,
+        name: finalResidentName || `Morador Apto ${aptNumber.trim()}`,
         email: cleanEmail,
         role: "residente",
         condoId: condo.id,
@@ -428,7 +433,9 @@ ${condo.sindicoName} — Síndico`;
       });
       setAptMsg(`Apto ${aptNumber.trim()} e login do morador criados!`);
     } else {
-      setAptMsg(`Apto ${aptNumber.trim()} salvo no Firestore.`);
+      setAptMsg(
+        `Apto ${aptNumber.trim()} cadastrado! O morador poderá preencher os dados e ativar pelo Primeiro Acesso.`
+      );
     }
 
     const debtVal = parseFloat(initDebtAmount);
@@ -1220,8 +1227,9 @@ ${condo.sindicoName} — Síndico`;
                 Apartamentos, Proprietários e Residentes
               </h3>
               <p className="text-[11px] text-[#c2d4c8]">
-                Regra de segurança: você pode adicionar ou esconder, mas não é
-                permitido deletar.
+                Você pode cadastrar apenas o Número do Apartamento (o próprio
+                morador preenche os dados no Primeiro Acesso) e nunca é
+                permitido deletar uma unidade.
               </p>
             </div>
 
@@ -1361,6 +1369,7 @@ ${condo.sindicoName} — Síndico`;
             <div className="space-y-2 pt-2">
               {condoApts.map((a) => {
                 const isTenant = a.residentType === "inquilino";
+                const isOccupied = Boolean(a.activated || a.residentEmail);
                 return (
                   <div
                     key={a.id}
@@ -1376,24 +1385,53 @@ ${condo.sindicoName} — Síndico`;
                           </span>
                           <span
                             className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${
-                              isTenant
-                                ? "bg-sky-500/20 text-sky-300"
-                                : "bg-emerald-500/20 text-emerald-300"
+                              isOccupied
+                                ? isTenant
+                                  ? "bg-sky-500/20 text-sky-300"
+                                  : "bg-emerald-500/20 text-emerald-300"
+                                : "bg-amber-400/20 text-amber-200"
                             }`}
                           >
-                            {isTenant ? "Inquilino" : "Proprietário"}
+                            {isOccupied
+                              ? isTenant
+                                ? "Inquilino"
+                                : "Proprietário"
+                              : "Aguardando 1º Acesso"}
                           </span>
-                          <span className="font-semibold text-[#f4f7f2]">
-                            {a.residentName}
-                          </span>
+                          {a.residentName && (
+                            <span className="font-semibold text-[#f4f7f2]">
+                              {a.residentName}
+                            </span>
+                          )}
                         </div>
-                        <p className="text-[11px] text-[#c2d4c8]">
-                          Prop: {a.ownerName}
-                          {a.ownerCpf ? ` • CPF: ${a.ownerCpf}` : ""}
-                          {a.ownerPhone ? ` • Tel: ${a.ownerPhone}` : ""}
-                        </p>
+                        {a.ownerName && (
+                          <p className="text-[11px] text-[#c2d4c8]">
+                            Prop: {a.ownerName}
+                            {a.ownerCpf ? ` • CPF: ${a.ownerCpf}` : ""}
+                            {a.ownerPhone ? ` • Tel: ${a.ownerPhone}` : ""}
+                          </p>
+                        )}
+                        {a.termsAcceptedAt && (
+                          <p className="text-[10px] text-emerald-300/80">
+                            Termos aceitos em {a.termsAcceptedAt}
+                          </p>
+                        )}
                       </div>
-                      <div className="flex items-center gap-1.5 shrink-0">
+                      <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                        {isOccupied && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setReleasingAptId(
+                                releasingAptId === a.id ? null : a.id
+                              );
+                              setReleaseReason("");
+                            }}
+                            className="px-2 py-1 rounded-lg bg-rose-500/20 text-rose-300 font-bold cursor-pointer"
+                          >
+                            Corrigir Ocupação
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => {
@@ -1431,6 +1469,73 @@ ${condo.sindicoName} — Síndico`;
                         </button>
                       </div>
                     </div>
+
+                    {releasingAptId === a.id && (
+                      <div className="p-2.5 rounded-lg bg-rose-500/10 border border-rose-400/30 space-y-2">
+                        <p className="text-[11px] font-bold text-rose-300">
+                          Liberar ocupação errada do Apto {a.number} (fica
+                          registrado no histórico):
+                        </p>
+                        <div className="flex flex-col sm:flex-row gap-2">
+                          <input
+                            type="text"
+                            value={releaseReason}
+                            onChange={(e) => setReleaseReason(e.target.value)}
+                            placeholder="Motivo (ex: Morador do 102 ocupou por erro)"
+                            className="chalk-input flex-1 px-2.5 py-1.5 text-xs"
+                          />
+                          <button
+                            type="button"
+                            disabled={!releaseReason.trim()}
+                            onClick={async () => {
+                              const prevHistory = a.occupationHistory || [];
+                              await updateApartmentInDb(a.id, {
+                                activated: false,
+                                residentEmail: "",
+                                residentName: "",
+                                residentCpf: "",
+                                ownerName: "",
+                                ownerCpf: "",
+                                ownerPhone: "",
+                                termsAcceptedAt: "",
+                                occupationHistory: [
+                                  ...prevHistory,
+                                  {
+                                    previousResident:
+                                      a.residentName || a.ownerName || "---",
+                                    previousEmail: a.residentEmail || "---",
+                                    reason: releaseReason.trim(),
+                                    date: new Date().toLocaleString("pt-BR"),
+                                  },
+                                ],
+                              });
+                              setReleasingAptId(null);
+                              setReleaseReason("");
+                            }}
+                            className="px-3 py-1.5 rounded-lg bg-rose-500 text-white font-bold cursor-pointer disabled:opacity-40"
+                          >
+                            Confirmar Liberação
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {a.occupationHistory && a.occupationHistory.length > 0 && (
+                      <div className="bg-black/20 rounded-lg p-2 space-y-1 max-h-24 overflow-y-auto text-[10px] text-[#c2d4c8]">
+                        <p className="font-bold text-[#f4d35e]">
+                          Histórico de correções de ocupação:
+                        </p>
+                        {a.occupationHistory
+                          .slice()
+                          .reverse()
+                          .map((h, idx) => (
+                            <p key={idx}>
+                              • {h.date}: liberado de {h.previousResident} (
+                              {h.previousEmail}) — Motivo: {h.reason}
+                            </p>
+                          ))}
+                      </div>
+                    )}
                     {editingAptId === a.id && (
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-white/10">
                         <select
