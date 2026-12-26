@@ -1391,8 +1391,8 @@ ${condo.sindicoName} — Síndico(a)`;
                       a.hidden ? "opacity-50" : ""
                     }`}
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="space-y-0.5">
+                    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
+                      <div className="space-y-0.5 min-w-0">
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <span className="font-bold text-[#f4d35e]">
                             Apto {a.number}
@@ -1431,7 +1431,7 @@ ${condo.sindicoName} — Síndico(a)`;
                           </p>
                         )}
                       </div>
-                      <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         {isOccupied && (
                           <button
                             type="button"

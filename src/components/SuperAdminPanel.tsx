@@ -386,14 +386,13 @@ export function SuperAdminPanel({
               ).length;
               return (
                 <div key={c.id} className="chalk-card p-4 space-y-3">
-                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
-                    <div className="flex items-start gap-3">
-                      <img
-                        src={c.imageUrl}
-                        alt={c.name}
-                        className="w-12 h-12 rounded-xl object-cover border border-[#f4d35e]/40 shrink-0 mt-0.5"
-                      />
-                      <div>
+                  <div className="flex items-start gap-3">
+                    <img
+                      src={c.imageUrl}
+                      alt={c.name}
+                      className="w-12 h-12 rounded-xl object-cover border border-[#f4d35e]/40 shrink-0 mt-0.5"
+                    />
+                    <div className="min-w-0 flex-1">
                         <span className="text-xs font-extrabold text-[#f4d35e]">
                           #{c.number} • {c.billingCycle.toUpperCase()}
                         </span>
@@ -461,78 +460,80 @@ export function SuperAdminPanel({
                             </button>
                           </div>
                         )}
-                        <p className="text-xs text-[#c2d4c8]">
+                        <p className="text-xs text-[#c2d4c8] break-words">
                           Síndico: {c.sindicoName} ({c.sindicoEmail}) •{" "}
                           {aptCount} apto(s) ativos
                         </p>
                         <p className="text-[11px] text-[#c2d4c8] mt-1">
                           Link direto: <code>/?condo={c.number}</code>
                         </p>
-                        <div className="flex flex-wrap gap-2 mt-2">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              navigator.clipboard?.writeText(
-                                buildSindicoInviteText(c)
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-white/10">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard?.writeText(
+                            buildSindicoInviteText(c)
+                          );
+                          setCopiedInviteId(c.id);
+                          setTimeout(() => setCopiedInviteId(null), 2000);
+                        }}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#26533e] text-[#f4d35e] text-[11px] font-bold cursor-pointer"
+                      >
+                        <Copy className="w-3 h-3" />
+                        {copiedInviteId === c.id
+                          ? "Convite Copiado!"
+                          : "Copiar Convite do Síndico"}
+                      </button>
+                      <a
+                        href={`https://wa.me/?text=${encodeURIComponent(buildSindicoInviteText(c))}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#25D366] text-[#0b2617] text-[11px] font-bold"
+                      >
+                        <MessageCircle className="w-3 h-3" />
+                        Chamar no WhatsApp
+                      </a>
+                      <label className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/10 text-[#f4f7f2] text-[11px] font-bold cursor-pointer">
+                        <ImagePlus className="w-3 h-3 text-[#f4d35e]" />
+                        Alterar Foto
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={async (e) => {
+                            const file = e.target.files?.[0];
+                            if (!file) return;
+                            const optimized =
+                              await resizeCondoCoverImage(file);
+                            try {
+                              const url = await uploadCondoFile(
+                                `condos/${c.id}/cover-${Date.now()}-${optimized.name}`,
+                                optimized
                               );
-                              setCopiedInviteId(c.id);
-                              setTimeout(() => setCopiedInviteId(null), 2000);
-                            }}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#26533e] text-[#f4d35e] text-[11px] font-bold cursor-pointer"
-                          >
-                            <Copy className="w-3 h-3" />
-                            {copiedInviteId === c.id
-                              ? "Convite Copiado!"
-                              : "Copiar Convite do Síndico"}
-                          </button>
-                          <a
-                            href={`https://wa.me/?text=${encodeURIComponent(buildSindicoInviteText(c))}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#25D366] text-[#0b2617] text-[11px] font-bold"
-                          >
-                            <MessageCircle className="w-3 h-3" />
-                            Chamar no WhatsApp
-                          </a>
-                          <label className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/10 text-[#f4f7f2] text-[11px] font-bold cursor-pointer">
-                            <ImagePlus className="w-3 h-3 text-[#f4d35e]" />
-                            Alterar Foto
-                            <input
-                              type="file"
-                              accept="image/*"
-                              className="hidden"
-                              onChange={async (e) => {
-                                const file = e.target.files?.[0];
-                                if (!file) return;
-                                const optimized =
-                                  await resizeCondoCoverImage(file);
-                                try {
-                                  const url = await uploadCondoFile(
-                                    `condos/${c.id}/cover-${Date.now()}-${optimized.name}`,
-                                    optimized
-                                  );
+                              await updateCondominiumInDb(c.id, {
+                                imageUrl: url,
+                              });
+                            } catch {
+                              const reader = new FileReader();
+                              reader.onload = async () => {
+                                if (typeof reader.result === "string") {
                                   await updateCondominiumInDb(c.id, {
-                                    imageUrl: url,
+                                    imageUrl: reader.result,
                                   });
-                                } catch {
-                                  const reader = new FileReader();
-                                  reader.onload = async () => {
-                                    if (typeof reader.result === "string") {
-                                      await updateCondominiumInDb(c.id, {
-                                        imageUrl: reader.result,
-                                      });
-                                    }
-                                  };
-                                  reader.readAsDataURL(optimized);
                                 }
-                              }}
-                            />
-                          </label>
-                        </div>
-                      </div>
+                              };
+                              reader.readAsDataURL(optimized);
+                            }
+                          }}
+                        />
+                      </label>
                     </div>
 
-                    <div className="flex flex-wrap gap-2 shrink-0">
+                    <div className="flex flex-wrap items-center gap-2">
                       {onAccessAsSindico && (
                         <button
                           type="button"

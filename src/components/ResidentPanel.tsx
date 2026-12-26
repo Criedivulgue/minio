@@ -991,9 +991,9 @@ export function ResidentPanel({
             {expenses.map((doc) => (
               <div
                 key={doc.id}
-                className="chalk-card p-4 flex items-center justify-between gap-3"
+                className="chalk-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
               >
-                <div>
+                <div className="min-w-0">
                   <h3 className="font-bold text-sm text-[#f4f7f2]">
                     {doc.title}
                   </h3>
@@ -1036,8 +1036,8 @@ export function ResidentPanel({
           </p>
           {officialDocs.map((doc) => (
             <div key={doc.id} className="chalk-card p-4 space-y-3">
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-start gap-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-start gap-3 min-w-0">
                   <FileText className="w-5 h-5 text-[#f4d35e] shrink-0 mt-0.5" />
                   <div>
                     <span className="inline-block text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#26533e] text-[#f4d35e] font-bold mb-1">
@@ -1114,9 +1114,9 @@ export function ResidentPanel({
             return (
               <div
                 key={`default-${opt.value}`}
-                className="chalk-card p-4 flex items-center justify-between gap-3 border-dashed border-white/25"
+                className="chalk-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-dashed border-white/25"
               >
-                <div className="flex items-start gap-3">
+                <div className="flex items-start gap-3 min-w-0">
                   <FileText className="w-5 h-5 text-[#c2d4c8] shrink-0 mt-0.5" />
                   <div>
                     <span className="inline-block text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/10 text-[#c2d4c8] font-bold mb-1">
