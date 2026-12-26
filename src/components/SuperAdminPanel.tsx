@@ -97,7 +97,7 @@ export function SuperAdminPanel({
       typeof window !== "undefined"
         ? window.location.origin
         : "https://cminio.com.br";
-    return `Olá, ${c.sindicoName}! Seu condomínio *${c.name} (#${c.number})* já está cadastrado no *CMINIO*.\n\n• Acesse pelo link: ${baseUrl}/?condo=${c.number}\n• E-mail temporário de acesso: ${c.sindicoEmail}\n• Atenção: este e-mail e a senha inicial são temporários — altere ambos logo no primeiro acesso na aba Config.\n\nAo entrar pela primeira vez, um guia passo a passo vai conduzir você nas configurações iniciais!`;
+    return `Olá, ${c.sindicoName}! Tudo bem?\n\nEncontrei uma solução prática para simplificar a regulamentação de sua sindicância e a gestão do condomínio *${c.name} (#${c.number})*.\n\nJá vem com documentação pronta para regularizar a sindicância e organizar as dívidas do condomínio: basta inserir os números dos apartamentos e fixar o convite no grupo de WhatsApp. Pronto! É gratuito para testar por 1 mês e, quando quiser adotar, você recebe 30% sobre o valor pago pelo condomínio — tudo resolvido de forma simples, fácil e lucrativa.\n\n• Acesse pelo link: ${baseUrl}/?condo=${c.number}\n• E-mail temporário de acesso: ${c.sindicoEmail}\n• Atenção: este e-mail e a senha inicial são temporários — altere ambos logo no primeiro acesso na aba Config.\n\nTente! Se precisar de minha ajuda, estarei aqui para isso. Boa gestão e obrigado por sua atenção!`;
   }
 
   useEffect(() => {
@@ -172,6 +172,10 @@ export function SuperAdminPanel({
         }
       }
 
+      const trialEnd = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
+        .toISOString()
+        .slice(0, 10);
+
       const newCondo: Condominium = {
         id: condoId,
         number: newNumber.trim(),
@@ -191,6 +195,7 @@ export function SuperAdminPanel({
         billingCycle,
         sindicoEmail: cleanEmail,
         sindicoName: sindicoName.trim() || "Síndico",
+        trialEndsAt: trialEnd,
         createdAt: today,
       };
 

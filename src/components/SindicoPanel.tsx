@@ -155,6 +155,7 @@ export function SindicoPanel({
   const [copiedLetter, setCopiedLetter] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedAdminPix, setCopiedAdminPix] = useState(false);
+  const [copiedContractText, setCopiedContractText] = useState(false);
   const [platformReceipt, setPlatformReceipt] = useState("");
   const [paymentFilter, setPaymentFilter] = useState<
     "todos" | "pendente" | "vencido" | "pago"
@@ -1962,12 +1963,38 @@ ${condo.sindicoName} — Síndico`;
             const planAmount = isAnnual
               ? cfg.annualPlanPrice
               : cfg.monthlyPlanPrice;
+            const officialAmount = Number((planAmount * 1.3).toFixed(2));
+            const sindicoCommission = Number(
+              (officialAmount - planAmount).toFixed(2)
+            );
+            const trialDate =
+              condo.trialEndsAt ||
+              new Date(
+                new Date(condo.createdAt || today).getTime() +
+                  30 * 24 * 60 * 60 * 1000
+              )
+                .toISOString()
+                .slice(0, 10);
             const periodKey = isAnnual ? today.slice(0, 4) : currentMonthRef;
             const dueStr = `${currentMonthRef}-${String(cfg.defaultDueDay).padStart(2, "0")}`;
             const currentInvoiceId = `inv-${condo.id}-${periodKey}`;
             const currentInvoice = myPlatformInvoices.find(
               (inv) => inv.id === currentInvoiceId || inv.monthRef === periodKey
             );
+
+            const contractText = `COMUNICADO DE TRANSPARÊNCIA E ORGANIZAÇÃO — ${condo.name.toUpperCase()} (#${condo.number})
+
+Prezados moradores e proprietários,
+Para organizar as contas, cobranças via Pix, atas, assembleias e documentos oficiais do nosso condomínio com total transparência, estamos contratando a plataforma CMINIO.
+
+• Plano selecionado: ${isAnnual ? "Anual" : "Mensal"}
+• Valor oficial do sistema para o condomínio: R$ ${officialAmount.toFixed(2)} (${isAnnual ? "por ano" : "por mês"})
+• 1º mês gratuito para implantação e testes de todos os moradores.
+
+Com o CMINIO, cada morador acompanha em tempo real tudo o que entra e sai do caixa, vota em orçamentos e acessa todos os documentos oficiais diretamente pelo celular.
+
+Atenciosamente,
+${condo.sindicoName} — Síndico(a)`;
 
             return (
               <div className="chalk-card p-4 space-y-3">
@@ -1980,25 +2007,66 @@ ${condo.sindicoName} — Síndico`;
                   </span>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2 text-xs">
+                <div className="bg-emerald-500/10 border border-emerald-400/30 rounded-xl p-2.5 text-[11px] text-emerald-200">
+                  <strong>1º mês ativo para testes até {trialDate}.</strong>{" "}
+                  Realize abaixo o primeiro pagamento para ativar o{" "}
+                  {isAnnual ? "ano" : "mês"} subsequente.
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
                   <div className="chalk-card-soft p-2.5">
-                    <p className="text-[#c2d4c8]">Plano</p>
-                    <p className="font-bold text-[#f4f7f2] capitalize">
-                      {condo.billingCycle}
-                    </p>
-                  </div>
-                  <div className="chalk-card-soft p-2.5">
-                    <p className="text-[#c2d4c8]">Valor Fixo</p>
-                    <p className="font-extrabold text-[#f4d35e]">
+                    <p className="text-[#c2d4c8]">Valor Real (você paga)</p>
+                    <p className="font-extrabold text-sm text-[#f4d35e]">
                       R$ {planAmount.toFixed(2)}
                     </p>
-                  </div>
-                  <div className="chalk-card-soft p-2.5">
-                    <p className="text-[#c2d4c8]">Vencimento</p>
-                    <p className="font-bold text-[#f4f7f2]">
-                      Dia {cfg.defaultDueDay}
+                    <p className="text-[10px] text-[#c2d4c8]">
+                      Vencimento dia {cfg.defaultDueDay}
                     </p>
                   </div>
+                  <div className="chalk-card-soft p-2.5">
+                    <p className="text-[#c2d4c8]">
+                      Valor Oficial (+30% Residentes)
+                    </p>
+                    <p className="font-extrabold text-sm text-[#f4f7f2]">
+                      R$ {officialAmount.toFixed(2)}
+                    </p>
+                    <p className="text-[10px] text-[#c2d4c8]">
+                      Apresentado ao condomínio
+                    </p>
+                  </div>
+                  <div className="chalk-card-soft p-2.5 border border-emerald-400/20">
+                    <p className="text-[#c2d4c8]">Sua Comissão (30%)</p>
+                    <p className="font-extrabold text-sm text-emerald-300">
+                      R$ {sindicoCommission.toFixed(2)}
+                    </p>
+                    <p className="text-[10px] text-[#c2d4c8]">
+                      Diferença que fica com você
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 bg-[#142d21] p-3 rounded-xl border border-white/10">
+                  <div className="text-xs text-[#c2d4c8]">
+                    Apresente o sistema aos moradores com o{" "}
+                    <strong className="text-[#f4f7f2]">
+                      Valor Oficial (R$ {officialAmount.toFixed(2)})
+                    </strong>
+                    :
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(contractText);
+                      setCopiedContractText(true);
+                      setTimeout(() => setCopiedContractText(false), 2500);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#26533e] text-[#f4d35e] border border-[#f4d35e]/30 px-3 py-1.5 text-xs font-bold cursor-pointer"
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                    {copiedContractText
+                      ? "Texto de Contratação Copiado!"
+                      : "Copiar Texto de Contratação"}
+                  </button>
                 </div>
 
                 <div className="bg-[#142d21] p-3 rounded-xl border border-white/10 flex items-center justify-between gap-2">

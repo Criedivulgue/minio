@@ -41,6 +41,7 @@ export interface Condominium {
   noticeBoard?: string;
   noticeUpdatedAt?: string;
   sindicoOnboardingDone?: boolean;
+  trialEndsAt?: string;
   createdAt: string;
 }
 
