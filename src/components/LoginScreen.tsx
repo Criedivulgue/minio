@@ -953,16 +953,6 @@ export function LoginScreen({
             </form>
           )}
         </div>
-
-        <div className="text-center">
-          <Link
-            href="/manual"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#f4d35e] hover:underline bg-[#142d21]/80 px-4 py-2 rounded-full border border-[#f4d35e]/30"
-          >
-            <BookOpen className="w-3.5 h-3.5" />
-            Ler Manual Completo
-          </Link>
-        </div>
       </div>
     </div>
   );
