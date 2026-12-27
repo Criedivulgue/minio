@@ -50,6 +50,12 @@ export function LoginScreen({
 }: LoginScreenProps) {
   const [mode, setMode] = useState<"login" | "first_access">(initialMode);
   const isCondoLocked = Boolean(initialCondoNumber.trim());
+
+  useEffect(() => {
+    if (initialMode === "first_access") {
+      setMode("first_access");
+    }
+  }, [initialMode]);
   const [condoNumber, setCondoNumber] = useState(initialCondoNumber);
   const [newCondoName, setNewCondoName] = useState("");
   const [newSindicoName, setNewSindicoName] = useState("");
@@ -443,11 +449,10 @@ export function LoginScreen({
                 setMode("login");
                 setError("");
               }}
-              className={`py-2.5 cursor-pointer transition ${
-                mode === "login"
+              className={`py-2.5 cursor-pointer transition ${mode === "login"
                   ? "text-[#f4d35e] border-b-2 border-[#f4d35e] bg-[#204634]/50"
                   : "text-[#c2d4c8]"
-              }`}
+                }`}
             >
               Já tenho acesso
             </button>
@@ -457,11 +462,10 @@ export function LoginScreen({
                 setMode("first_access");
                 setError("");
               }}
-              className={`py-2.5 flex items-center justify-center gap-1 cursor-pointer transition ${
-                mode === "first_access"
+              className={`py-2.5 flex items-center justify-center gap-1 cursor-pointer transition ${mode === "first_access"
                   ? "text-[#f4d35e] border-b-2 border-[#f4d35e] bg-[#204634]/50"
                   : "text-[#c2d4c8]"
-              }`}
+                }`}
             >
               <UserPlus className="w-3.5 h-3.5" />
               Primeiro Acesso
@@ -487,9 +491,8 @@ export function LoginScreen({
                       if (!isCondoLocked) setCondoNumber(e.target.value);
                     }}
                     placeholder="Ex: 1042 (Super Admin pode deixar vazio)"
-                    className={`chalk-input w-full pl-9 pr-9 py-2.5 text-sm font-bold tracking-wider ${
-                      isCondoLocked ? "cursor-not-allowed opacity-85" : ""
-                    }`}
+                    className={`chalk-input w-full pl-9 pr-9 py-2.5 text-sm font-bold tracking-wider ${isCondoLocked ? "cursor-not-allowed opacity-85" : ""
+                      }`}
                   />
                   {isCondoLocked && (
                     <Lock className="w-3.5 h-3.5 text-[#c2d4c8]/70 absolute right-3 top-3.5" />
@@ -564,7 +567,7 @@ export function LoginScreen({
             >
               <div className="bg-[#142d21] border border-[#f4d35e]/30 rounded-xl p-3 text-xs text-[#c2d4c8] leading-snug">
                 <strong className="text-[#f4d35e] block mb-0.5">
-                  Primeiro Acesso do Síndico(a) — Crie seu Condomínio (1 mês grátis)
+                  Crie seu Condomínio sem Compromisso (1 mês grátis)
                 </strong>
                 Crie seu condomínio agora. O número único será gerado
                 automaticamente ao finalizar.
@@ -689,9 +692,8 @@ export function LoginScreen({
                       }
                     }}
                     placeholder="Digite o nº do condomínio (ex: 1042)"
-                    className={`chalk-input w-full pl-9 pr-9 py-2.5 text-sm font-bold tracking-wider ${
-                      isCondoLocked ? "cursor-not-allowed opacity-85" : ""
-                    }`}
+                    className={`chalk-input w-full pl-9 pr-9 py-2.5 text-sm font-bold tracking-wider ${isCondoLocked ? "cursor-not-allowed opacity-85" : ""
+                      }`}
                   />
                   {isCondoLocked && (
                     <Lock className="w-3.5 h-3.5 text-[#c2d4c8]/70 absolute right-3 top-3.5" />
