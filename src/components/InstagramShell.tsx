@@ -1,7 +1,8 @@
 "use client";
 
 import React from "react";
-import { LogOut, MessageCircle } from "lucide-react";
+import Link from "next/link";
+import { BookOpen, LogOut, MessageCircle } from "lucide-react";
 import { CminioLogo } from "@/components/CminioLogo";
 import { Condominium, UserProfile } from "@/types/minio";
 
@@ -101,6 +102,15 @@ export function InstagramShell({
               Voltar ao Grupo WhatsApp
             </a>
           )}
+          <Link
+            href="/manual"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="w-full flex items-center justify-center gap-2 rounded-xl bg-[#26533e]/80 hover:bg-[#26533e] border border-[#f4d35e]/30 text-[#f4d35e] font-semibold py-2.5 px-3 text-sm transition"
+          >
+            <BookOpen className="w-4 h-4" />
+            Manual de Uso
+          </Link>
           <button
             type="button"
             onClick={onLogout}
@@ -152,6 +162,15 @@ export function InstagramShell({
               <span>Grupo</span>
             </a>
           )}
+          <Link
+            href="/manual"
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Manual de Uso"
+            className="p-2 rounded-full bg-[#26533e] text-[#f4d35e] border border-[#f4d35e]/30"
+          >
+            <BookOpen className="w-4 h-4" />
+          </Link>
           <button
             type="button"
             onClick={onLogout}
