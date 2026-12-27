@@ -316,7 +316,7 @@ export function LoginScreen({
                 C<span className="text-[#f4d35e]">MINIO</span>
               </h1>
               <p className="text-xs text-[#c2d4c8] mt-0.5">
-                Gestão simples de condomínios populares
+                Regulação e Gestão simples para condomínios populares
               </p>
             </div>
           )}
