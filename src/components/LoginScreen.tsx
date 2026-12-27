@@ -564,7 +564,7 @@ export function LoginScreen({
           ) : !isCondoLocked ? (
             <form
               onSubmit={handleSindicoSelfRegister}
-              className="p-5 space-y-3 max-h-[65vh] overflow-y-auto"
+              className="p-5 space-y-3"
             >
               <div className="bg-[#142d21] border border-[#f4d35e]/30 rounded-xl p-3.5 space-y-2.5 text-xs">
                 <div>
