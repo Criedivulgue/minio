@@ -53,6 +53,7 @@ export function LoginScreen({
   const [condoNumber, setCondoNumber] = useState(initialCondoNumber);
   const [newCondoName, setNewCondoName] = useState("");
   const [newSindicoName, setNewSindicoName] = useState("");
+  const [sindicoTermsAccepted, setSindicoTermsAccepted] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -186,6 +187,12 @@ export function LoginScreen({
     }
     if (password.length < 6) {
       setError("Crie uma senha com pelo menos 6 caracteres.");
+      return;
+    }
+    if (!sindicoTermsAccepted) {
+      setError(
+        "Marque a confirmação de que você é candidato(a) ou já síndico(a) do condomínio informado."
+      );
       return;
     }
 
@@ -557,7 +564,7 @@ export function LoginScreen({
             >
               <div className="bg-[#142d21] border border-[#f4d35e]/30 rounded-xl p-3 text-xs text-[#c2d4c8] leading-snug">
                 <strong className="text-[#f4d35e] block mb-0.5">
-                  Cadastro rápido do Síndico (1 mês grátis)
+                  Primeiro Acesso do Síndico(a) — Crie seu Condomínio (1 mês grátis)
                 </strong>
                 Crie seu condomínio agora. O número único será gerado
                 automaticamente ao finalizar.
@@ -626,6 +633,20 @@ export function LoginScreen({
                   />
                 </div>
               </div>
+
+              <label className="flex items-start gap-2.5 text-xs text-[#c2d4c8] bg-[#142d21] border border-white/10 rounded-xl p-3 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={sindicoTermsAccepted}
+                  onChange={(e) => setSindicoTermsAccepted(e.target.checked)}
+                  className="mt-0.5 accent-[#f4d35e] shrink-0"
+                />
+                <span className="leading-snug">
+                  Declaro ser candidato(a) ou já síndico(a) do condomínio
+                  informado, iniciando a organização inicial com 1 mês gratuito
+                  de teste no CMINIO.
+                </span>
+              </label>
 
               {error && (
                 <p className="text-xs text-[#fb7185] bg-[#fb7185]/10 border border-[#fb7185]/30 rounded-lg px-3 py-2">
