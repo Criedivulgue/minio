@@ -13,33 +13,46 @@ import {
   Lock,
   Mail,
   MessageCircle,
+  User,
   UserPlus,
 } from "lucide-react";
 import { CminioLogo } from "@/components/CminioLogo";
 import { auth } from "@/lib/firebase";
 import {
+  createCondominiumInDb,
   fetchCondoApartmentsForFirstAccess,
   resolveUserProfile,
   saveUserProfile,
   SUPER_ADMIN_EMAIL,
   updateApartmentInDb,
 } from "@/lib/firestore-service";
-import { Apartment, Condominium, UserProfile } from "@/types/minio";
+import {
+  Apartment,
+  Condominium,
+  PlatformConfig,
+  UserProfile,
+} from "@/types/minio";
 
 interface LoginScreenProps {
   condos: Condominium[];
   initialCondoNumber?: string;
+  initialMode?: "login" | "first_access";
+  platformConfig?: PlatformConfig;
   onLogin: (user: UserProfile) => void;
 }
 
 export function LoginScreen({
   condos,
   initialCondoNumber = "",
+  initialMode = "login",
+  platformConfig,
   onLogin,
 }: LoginScreenProps) {
-  const [mode, setMode] = useState<"login" | "first_access">("login");
+  const [mode, setMode] = useState<"login" | "first_access">(initialMode);
   const isCondoLocked = Boolean(initialCondoNumber.trim());
   const [condoNumber, setCondoNumber] = useState(initialCondoNumber);
+  const [newCondoName, setNewCondoName] = useState("");
+  const [newSindicoName, setNewSindicoName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -142,6 +155,99 @@ export function LoginScreen({
         }
       } else {
         setError("Não foi possível entrar agora. Tente novamente.");
+      }
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleSindicoSelfRegister(e: React.FormEvent) {
+    e.preventDefault();
+    setError("");
+    const cleanCondoName = newCondoName.trim();
+    const cleanSindicoName = newSindicoName.trim();
+    const cleanEmail = email.trim().toLowerCase();
+
+    if (!cleanCondoName) {
+      setError("Informe o nome do seu condomínio.");
+      return;
+    }
+    if (!cleanSindicoName) {
+      setError("Informe o seu nome (Síndico).");
+      return;
+    }
+    if (!cleanEmail || !cleanEmail.includes("@")) {
+      setError("Informe um e-mail válido.");
+      return;
+    }
+    if (cleanEmail.endsWith("@cminio.com.br")) {
+      setError("Informe o seu e-mail pessoal ou profissional definitivo.");
+      return;
+    }
+    if (password.length < 6) {
+      setError("Crie uma senha com pelo menos 6 caracteres.");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const maxNum = condos.reduce((acc, c) => {
+        const parsed = parseInt(c.number.replace(/\D/g, ""), 10);
+        return Number.isFinite(parsed) && parsed > acc ? parsed : acc;
+      }, 0);
+      const generatedNumber = String(maxNum + 1).padStart(3, "0");
+
+      const cred = await createUserWithEmailAndPassword(
+        auth,
+        cleanEmail,
+        password
+      );
+
+      const newCondo: Condominium = {
+        id: `condo-${generatedNumber}-${Date.now()}`,
+        number: generatedNumber,
+        name: cleanCondoName,
+        sindicoName: cleanSindicoName,
+        sindicoEmail: cleanEmail,
+        pixKey: "",
+        whatsappGroupUrl: "",
+        imageUrl: "/login-bg.jpg",
+        monthlyFee: 100,
+        dueDay: platformConfig?.defaultDueDay ?? 10,
+        platformBillingCycle: "mensal",
+        platformMonthlyFee: platformConfig?.monthlyPlanPrice ?? 80,
+        platformAnnualFee: platformConfig?.annualPlanPrice ?? 800,
+        trialEndsAt: new Date(
+          Date.now() + 30 * 24 * 60 * 60 * 1000
+        ).toISOString(),
+        isActive: true,
+        maintenanceMode: false,
+        noticeBoard: [],
+        createdAt: new Date().toISOString().slice(0, 10),
+      };
+
+      await createCondominiumInDb(newCondo);
+
+      const profile: UserProfile = {
+        uid: cred.user.uid,
+        name: cleanSindicoName,
+        email: cleanEmail,
+        role: "sindico",
+        condoId: newCondo.id,
+        condoNumber: newCondo.number,
+      };
+      await saveUserProfile(profile);
+      onLogin(profile);
+    } catch (err: unknown) {
+      const code = (err as { code?: string })?.code;
+      if (code === "auth/email-already-in-use") {
+        setError(
+          "Este e-mail já possui uma conta. Volte para 'Já tenho acesso' ou use outro e-mail."
+        );
+      } else {
+        setError(
+          "Não foi possível criar o condomínio agora. Confira os dados e tente novamente."
+        );
       }
     } finally {
       setLoading(false);
@@ -441,6 +547,99 @@ export function LoginScreen({
                 className="w-full text-center text-xs text-[#c2d4c8] hover:text-[#f4d35e] underline cursor-pointer pt-1"
               >
                 Esqueci minha senha
+              </button>
+            </form>
+          ) : !isCondoLocked ? (
+            <form
+              onSubmit={handleSindicoSelfRegister}
+              className="p-5 space-y-3"
+            >
+              <div className="bg-[#142d21] border border-[#f4d35e]/30 rounded-xl p-3 text-xs text-[#c2d4c8] leading-snug">
+                <strong className="text-[#f4d35e] block mb-0.5">
+                  Cadastro rápido do Síndico (1 mês grátis)
+                </strong>
+                Crie seu condomínio agora. O número único será gerado
+                automaticamente ao finalizar.
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#c2d4c8] mb-1">
+                  Nome do Condomínio
+                </label>
+                <div className="relative">
+                  <Building2 className="w-4 h-4 text-[#f4d35e] absolute left-3 top-3" />
+                  <input
+                    type="text"
+                    value={newCondoName}
+                    onChange={(e) => setNewCondoName(e.target.value)}
+                    placeholder="Ex: Residencial Jardim das Flores"
+                    className="chalk-input w-full pl-9 pr-3 py-2.5 text-sm font-semibold"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#c2d4c8] mb-1">
+                  Seu Nome (Síndico)
+                </label>
+                <div className="relative">
+                  <User className="w-4 h-4 text-[#c2d4c8] absolute left-3 top-3" />
+                  <input
+                    type="text"
+                    value={newSindicoName}
+                    onChange={(e) => setNewSindicoName(e.target.value)}
+                    placeholder="Ex: João Silva"
+                    className="chalk-input w-full pl-9 pr-3 py-2.5 text-sm"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#c2d4c8] mb-1">
+                  Seu E-mail
+                </label>
+                <div className="relative">
+                  <Mail className="w-4 h-4 text-[#c2d4c8] absolute left-3 top-3" />
+                  <input
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="seunome@email.com"
+                    className="chalk-input w-full pl-9 pr-3 py-2.5 text-sm"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#c2d4c8] mb-1">
+                  Crie sua Senha (mín. 6 caracteres)
+                </label>
+                <div className="relative">
+                  <Lock className="w-4 h-4 text-[#c2d4c8] absolute left-3 top-3" />
+                  <input
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="••••••••"
+                    className="chalk-input w-full pl-9 pr-3 py-2.5 text-sm"
+                  />
+                </div>
+              </div>
+
+              {error && (
+                <p className="text-xs text-[#fb7185] bg-[#fb7185]/10 border border-[#fb7185]/30 rounded-lg px-3 py-2">
+                  {error}
+                </p>
+              )}
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full rounded-xl bg-[#f4d35e] text-[#183628] font-extrabold py-3 text-sm hover:brightness-105 active:scale-[0.99] transition cursor-pointer disabled:opacity-50"
+              >
+                {loading
+                  ? "Criando seu condomínio..."
+                  : "Criar Condomínio e Testar Grátis"}
               </button>
             </form>
           ) : (

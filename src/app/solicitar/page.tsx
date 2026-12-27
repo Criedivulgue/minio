@@ -1,64 +1,33 @@
-"use client";
-
-import React, { useEffect, useState } from "react";
+import type { Metadata } from "next";
 import Link from "next/link";
-import {
-  ArrowLeft,
-  CheckCircle2,
-  FileText,
-  MessageCircle,
-  QrCode,
-  ShieldCheck,
-  Vote,
-} from "lucide-react";
+import { ArrowLeft, BookOpen, CheckCircle2, Rocket } from "lucide-react";
 import { CminioLogo } from "@/components/CminioLogo";
-import { subscribePlatformConfig } from "@/lib/firestore-service";
-import { PlatformConfig } from "@/types/minio";
+
+export const metadata: Metadata = {
+  title: "Teste Gratuitamente | CMINIO",
+  description:
+    "Regulação e gestão simples para condomínios populares. Comece em 3 passos com 1 mês grátis.",
+};
+
+const THREE_STEPS = [
+  {
+    step: "1",
+    title: "Crie o condomínio em segundos",
+    desc: "Informe o nome do prédio, seu nome, e-mail e senha. O sistema gera o número do condomínio automaticamente.",
+  },
+  {
+    step: "2",
+    title: "Configure Pix, grupo e apartamentos",
+    desc: "Insira sua chave Pix, o link do grupo do WhatsApp e os números dos apartamentos.",
+  },
+  {
+    step: "3",
+    title: "Fixe o convite no grupo do WhatsApp",
+    desc: "Os moradores entram pelo link no Primeiro Acesso, e tudo fica organizado com documentos e prestação de contas.",
+  },
+];
 
 export default function SolicitarPage() {
-  const [config, setConfig] = useState<PlatformConfig | null>(null);
-
-  useEffect(() => {
-    const unsub = subscribePlatformConfig(setConfig);
-    return () => unsub();
-  }, []);
-
-  const rawPhone = (config?.supportWhatsapp || "").replace(/\D/g, "");
-  const formattedPhone = rawPhone.startsWith("55")
-    ? rawPhone
-    : rawPhone
-      ? `55${rawPhone}`
-      : "";
-
-  const whatsappUrl = formattedPhone
-    ? `https://wa.me/${formattedPhone}?text=${encodeURIComponent(
-        "Olá! Gostaria de solicitar um CMINIO para o meu condomínio."
-      )}`
-    : "";
-
-  const features = [
-    {
-      icon: <FileText className="w-4 h-4 text-[#f4d35e] shrink-0" />,
-      title: "Regulação da Sindicância",
-      desc: "Ofício de Eleição, Regimento e Planta com histórico de versões.",
-    },
-    {
-      icon: <QrCode className="w-4 h-4 text-[#f4d35e] shrink-0" />,
-      title: "Pix Direto e Semáforo",
-      desc: "Controle de mensalidades e acordos direto na conta do Síndico.",
-    },
-    {
-      icon: <Vote className="w-4 h-4 text-[#f4d35e] shrink-0" />,
-      title: "Contas Claras e Votações",
-      desc: "Notas fiscais públicas, saldo mensal e votações online.",
-    },
-    {
-      icon: <ShieldCheck className="w-4 h-4 text-[#f4d35e] shrink-0" />,
-      title: "Link no Grupo do WhatsApp",
-      desc: "Acesso com foto do prédio, sem burocracia e 1 mês grátis.",
-    },
-  ];
-
   return (
     <div
       className="min-h-screen flex items-center justify-center p-4 relative bg-cover bg-center"
@@ -66,7 +35,7 @@ export default function SolicitarPage() {
     >
       <div className="absolute inset-0 bg-[#142d21]/88 backdrop-blur-[2px]" />
 
-      <div className="w-full max-w-xl relative z-10">
+      <div className="w-full max-w-lg relative z-10">
         <div className="chalk-card p-5 sm:p-6 space-y-4">
           <div className="flex items-center justify-between gap-3 border-b border-white/10 pb-3.5">
             <div className="flex items-center gap-2.5">
@@ -92,61 +61,61 @@ export default function SolicitarPage() {
 
           <div className="space-y-1">
             <h2 className="text-base sm:text-lg font-extrabold text-[#f4f7f2]">
-              Regulação e Gestão Simples para Condomínios Populares
+              Comece em 3 passos simples
             </h2>
-            <p className="text-xs sm:text-sm text-[#c2d4c8] leading-snug">
+            <p className="text-xs text-[#c2d4c8] leading-snug">
               Documentação pronta para regularizar a sindicância, organizar
-              dívidas e dar transparência total pelo link do grupo de WhatsApp.
+              pagamentos via Pix e dar transparência ao condomínio.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            {features.map((f, idx) => (
-              <div key={idx} className="chalk-card-soft p-3 space-y-1">
-                <div className="flex items-center gap-1.5">
-                  {f.icon}
-                  <h3 className="text-xs font-bold text-[#f4f7f2]">
-                    {f.title}
+          <div className="space-y-2.5">
+            {THREE_STEPS.map((item) => (
+              <div
+                key={item.step}
+                className="chalk-card-soft p-3 flex items-start gap-3"
+              >
+                <span className="w-6 h-6 rounded-full bg-[#f4d35e] text-[#183628] text-xs font-black flex items-center justify-center shrink-0 mt-0.5">
+                  {item.step}
+                </span>
+                <div>
+                  <h3 className="text-xs sm:text-sm font-bold text-[#f4f7f2]">
+                    {item.title}
                   </h3>
+                  <p className="text-[11px] text-[#c2d4c8] leading-snug mt-0.5">
+                    {item.desc}
+                  </p>
                 </div>
-                <p className="text-[11px] text-[#c2d4c8] leading-snug">
-                  {f.desc}
-                </p>
               </div>
             ))}
           </div>
 
-          {config && (
-            <div className="bg-[#142d21] rounded-xl px-3.5 py-2.5 border border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs">
-              <div className="flex items-center gap-1.5 text-[#c2d4c8]">
-                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                <span>Valor fixo por condomínio (1º mês grátis):</span>
-              </div>
-              <div className="flex gap-2.5 font-extrabold text-[#f4d35e]">
-                <span>Mensal: R$ {config.monthlyPlanPrice.toFixed(2)}</span>
-                <span>•</span>
-                <span>Anual: R$ {config.annualPlanPrice.toFixed(2)}</span>
-              </div>
-            </div>
-          )}
+          <div className="bg-[#142d21] rounded-xl px-3.5 py-2.5 border border-white/10 flex items-center gap-2 text-xs text-[#c2d4c8]">
+            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+            <span>
+              <strong className="text-[#f4d35e]">1 mês gratuito</strong> para
+              testar com todo o condomínio — sem cartão de crédito.
+            </span>
+          </div>
 
-          <div>
-            {whatsappUrl ? (
-              <a
-                href={whatsappUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full flex items-center justify-center gap-2 rounded-xl bg-[#25D366] text-[#0b2617] font-extrabold py-3 px-5 text-sm hover:brightness-105 transition shadow-lg"
+          <div className="space-y-2.5 pt-1">
+            <Link
+              href="/?primeiro-acesso=sindico"
+              className="w-full flex items-center justify-center gap-2 rounded-xl bg-[#f4d35e] text-[#183628] font-extrabold py-3 px-5 text-sm hover:brightness-105 transition shadow-lg"
+            >
+              <Rocket className="w-4 h-4" />
+              Teste Gratuitamente
+            </Link>
+
+            <div className="text-center">
+              <Link
+                href="/manual"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#c2d4c8] hover:text-[#f4d35e] underline"
               >
-                <MessageCircle className="w-5 h-5" />
-                Solicitar um CMINIO pelo WhatsApp
-              </a>
-            ) : (
-              <div className="text-center text-xs text-[#f4d35e] bg-[#142d21] p-3 rounded-xl border border-[#f4d35e]/30">
-                O WhatsApp de contato ainda está sendo configurado pelo Super
-                Admin.
-              </div>
-            )}
+                <BookOpen className="w-3.5 h-3.5" />
+                Ler Manual Completo
+              </Link>
+            </div>
           </div>
         </div>
       </div>

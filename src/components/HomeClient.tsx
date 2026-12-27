@@ -63,6 +63,7 @@ export function HomeClient() {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
   const [urlCondoNumber, setUrlCondoNumber] = useState<string>("");
+  const [urlFirstAccess, setUrlFirstAccess] = useState<boolean>(false);
   const [impersonatedCondoId, setImpersonatedCondoId] = useState<string | null>(
     null
   );
@@ -80,10 +81,21 @@ export function HomeClient() {
     if (condoParam) {
       setUrlCondoNumber(condoParam);
     }
+    if (params.get("primeiro-acesso") === "sindico") {
+      setUrlFirstAccess(true);
+    }
 
     const unsubCondos = subscribeCollection<Condominium>(
       "condominiums",
       (condominiums) => setState((prev) => ({ ...prev, condominiums }))
+    );
+
+    const unsubCfg = subscribePlatformConfig((platformConfig: PlatformConfig) =>
+      setState((prev) => ({
+        ...prev,
+        platformConfig,
+        superAdminPixKey: platformConfig.superAdminPixKey,
+      }))
     );
 
     const unsubAuth = onAuthStateChanged(auth, async (fbUser) => {
@@ -98,6 +110,7 @@ export function HomeClient() {
 
     return () => {
       unsubCondos();
+      unsubCfg();
       unsubAuth();
     };
   }, []);
@@ -243,6 +256,8 @@ export function HomeClient() {
       <LoginScreen
         condos={state.condominiums}
         initialCondoNumber={urlCondoNumber}
+        initialMode={urlFirstAccess ? "first_access" : "login"}
+        platformConfig={state.platformConfig}
         onLogin={setUser}
       />
     );

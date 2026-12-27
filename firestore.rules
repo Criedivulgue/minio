@@ -24,7 +24,12 @@ service cloud.firestore {
     // Condomínios precisam de leitura pública na tela de login (?condo=XXXX)
     match /condominiums/{condoId} {
       allow read: if true;
-      allow create, delete: if isSuperAdmin();
+      allow create: if isSuperAdmin() || (
+        isSignedIn() &&
+        request.resource.data.sindicoEmail == request.auth.token.email &&
+        request.resource.data.isActive == true
+      );
+      allow delete: if isSuperAdmin();
       allow update: if isSindicoOf(condoId);
     }
 
