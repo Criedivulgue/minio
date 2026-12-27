@@ -17,7 +17,6 @@ import {
   Power,
   Shield,
   Trash2,
-  Wrench,
   X,
 } from "lucide-react";
 import { InstagramShell, NavItem } from "@/components/InstagramShell";
@@ -236,16 +235,14 @@ export function SuperAdminPanel({
     }
   }
 
-  async function handleToggleActive(condo: Condominium) {
-    await updateCondominiumInDb(condo.id, { isActive: !condo.isActive });
-  }
-
-  async function handleToggleMaintenance(condo: Condominium) {
+  async function handleToggleCondoStatus(condo: Condominium) {
+    const isCurrentlyActive = condo.isActive && !condo.maintenanceMode;
     await updateCondominiumInDb(condo.id, {
-      maintenanceMode: !condo.maintenanceMode,
+      isActive: !isCurrentlyActive,
+      maintenanceMode: isCurrentlyActive,
       maintenanceMessage:
         condo.maintenanceMessage ||
-        "Sistema em manutenção por pendência financeira. Regularize via Pix.",
+        "Acesso pausado temporariamente pela administração. Regularize via Pix.",
     });
   }
 
@@ -384,6 +381,7 @@ export function SuperAdminPanel({
               const aptCount = state.apartments.filter(
                 (a) => a.condoId === c.id && !a.hidden
               ).length;
+              const isCondoActive = c.isActive && !c.maintenanceMode;
               return (
                 <div key={c.id} className="chalk-card p-4 space-y-3">
                   <div className="flex items-start gap-3">
@@ -548,28 +546,20 @@ export function SuperAdminPanel({
 
                       <button
                         type="button"
-                        onClick={() => handleToggleMaintenance(c)}
+                        onClick={() => handleToggleCondoStatus(c)}
+                        title={
+                          isCondoActive
+                            ? "Clique para pausar o acesso deste condomínio"
+                            : "Clique para reativar o acesso deste condomínio"
+                        }
                         className={`flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${
-                          c.maintenanceMode
-                            ? "bg-amber-400/20 text-amber-300 border border-amber-300/40"
-                            : "bg-white/10 text-[#c2d4c8]"
-                        }`}
-                      >
-                        <Wrench className="w-3.5 h-3.5" />
-                        {c.maintenanceMode ? "Em Manutenção" : "Manutenção"}
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => handleToggleActive(c)}
-                        className={`flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${
-                          c.isActive
+                          isCondoActive
                             ? "bg-emerald-400/20 text-emerald-300 border border-emerald-400/30"
-                            : "bg-rose-500/20 text-rose-300 border border-rose-400/30"
+                            : "bg-amber-400/20 text-amber-300 border border-amber-300/40"
                         }`}
                       >
                         <Power className="w-3.5 h-3.5" />
-                        {c.isActive ? "Ativo" : "Desativado"}
+                        {isCondoActive ? "Ativo" : "Pausado"}
                       </button>
 
                       <button
@@ -587,10 +577,10 @@ export function SuperAdminPanel({
                     </div>
                   </div>
 
-                  {c.maintenanceMode && (
+                  {!isCondoActive && (
                     <div>
                       <label className="block text-[11px] text-amber-300 mb-1">
-                        Aviso de Manutenção exibido ao condomínio:
+                        Aviso exibido ao condomínio (enquanto pausado):
                       </label>
                       <input
                         type="text"

@@ -248,43 +248,20 @@ export function HomeClient() {
     );
   }
 
-  if (user.role !== "super_admin" && activeCondo && !activeCondo.isActive) {
-    return (
-      <div className="min-h-screen flex items-center justify-center p-4">
-        <div className="chalk-card max-w-md w-full p-6 text-center space-y-3">
-          <h1 className="text-xl font-extrabold text-[#fb7185]">
-            Aplicativo Temporariamente Desativado
-          </h1>
-          <p className="text-sm text-[#c2d4c8]">
-            O acesso do Condomínio #{activeCondo.number} ({activeCondo.name})
-            foi pausado pela administração do CMINIO.
-          </p>
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="rounded-xl bg-[#f4d35e] text-[#183628] font-bold px-4 py-2 text-sm cursor-pointer"
-          >
-            Voltar ao Login
-          </button>
-        </div>
-      </div>
-    );
-  }
-
   if (
     user.role !== "super_admin" &&
     activeCondo &&
-    activeCondo.maintenanceMode
+    (!activeCondo.isActive || activeCondo.maintenanceMode)
   ) {
     return (
       <div className="min-h-screen flex items-center justify-center p-4">
         <div className="chalk-card max-w-md w-full p-6 text-center space-y-3 border border-amber-300/40">
           <h1 className="text-xl font-extrabold text-[#f4d35e]">
-            Condomínio em Manutenção
+            Acesso Temporariamente Pausado
           </h1>
           <p className="text-sm text-[#f4f7f2]">
             {activeCondo.maintenanceMessage ||
-              "Sistema temporariamente em manutenção. Entre em contato com a administração."}
+              `O acesso do Condomínio #${activeCondo.number} (${activeCondo.name}) foi pausado pela administração do CMINIO.`}
           </p>
           {user.role === "sindico" && state.superAdminPixKey && (
             <div className="bg-[#142d21] p-3 rounded-xl border border-white/15 text-xs space-y-1">
