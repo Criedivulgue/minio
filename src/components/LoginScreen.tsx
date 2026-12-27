@@ -9,6 +9,7 @@ import {
 } from "firebase/auth";
 import {
   AlertTriangle,
+  BookOpen,
   Building2,
   Lock,
   Mail,
@@ -468,7 +469,7 @@ export function LoginScreen({
                 }`}
             >
               <UserPlus className="w-3.5 h-3.5" />
-              Primeiro Acesso
+              {isCondoLocked ? "Primeiro Acesso" : "Solicitar / Testar"}
             </button>
           </div>
 
@@ -563,14 +564,68 @@ export function LoginScreen({
           ) : !isCondoLocked ? (
             <form
               onSubmit={handleSindicoSelfRegister}
-              className="p-5 space-y-3"
+              className="p-5 space-y-3 max-h-[65vh] overflow-y-auto"
             >
-              <div className="bg-[#142d21] border border-[#f4d35e]/30 rounded-xl p-3 text-xs text-[#c2d4c8] leading-snug">
-                <strong className="text-[#f4d35e] block mb-0.5">
-                  Crie seu Condomínio sem Compromisso (1 mês grátis)
-                </strong>
-                Crie seu condomínio agora. O número único será gerado
-                automaticamente ao finalizar.
+              <div className="bg-[#142d21] border border-[#f4d35e]/30 rounded-xl p-3.5 space-y-2.5 text-xs">
+                <div>
+                  <strong className="text-[#f4d35e] text-sm block">
+                    Comece em 3 passos simples (1 mês grátis)
+                  </strong>
+                  <p className="text-[#c2d4c8] leading-snug mt-0.5">
+                    Documentação pronta para regularizar a sindicância,
+                    organizar pagamentos via Pix e dar transparência ao
+                    condomínio.
+                  </p>
+                </div>
+
+                <div className="space-y-1.5 text-[11px] text-[#c2d4c8]">
+                  <div className="flex items-start gap-2">
+                    <span className="w-4 h-4 rounded-full bg-[#f4d35e] text-[#183628] font-black flex items-center justify-center shrink-0 mt-0.5 text-[10px]">
+                      1
+                    </span>
+                    <span>
+                      <strong className="text-[#f4f7f2]">
+                        Crie o condomínio em segundos:
+                      </strong>{" "}
+                      informe o nome do prédio, seu nome, e-mail e senha. O
+                      número único é gerado automaticamente.
+                    </span>
+                  </div>
+                  <div className="flex items-start gap-2">
+                    <span className="w-4 h-4 rounded-full bg-[#f4d35e] text-[#183628] font-black flex items-center justify-center shrink-0 mt-0.5 text-[10px]">
+                      2
+                    </span>
+                    <span>
+                      <strong className="text-[#f4f7f2]">
+                        Configure Pix, grupo e apartamentos:
+                      </strong>{" "}
+                      insira sua chave Pix, o link do WhatsApp e os números dos
+                      apartamentos.
+                    </span>
+                  </div>
+                  <div className="flex items-start gap-2">
+                    <span className="w-4 h-4 rounded-full bg-[#f4d35e] text-[#183628] font-black flex items-center justify-center shrink-0 mt-0.5 text-[10px]">
+                      3
+                    </span>
+                    <span>
+                      <strong className="text-[#f4f7f2]">
+                        Fixe o convite no grupo do WhatsApp:
+                      </strong>{" "}
+                      os moradores entram pelo link no Primeiro Acesso, com
+                      documentos e prestação de contas.
+                    </span>
+                  </div>
+                </div>
+
+                <div className="pt-1 border-t border-white/10">
+                  <Link
+                    href="/manual"
+                    className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#f4d35e] hover:underline"
+                  >
+                    <BookOpen className="w-3.5 h-3.5" />
+                    Ler Manual Completo
+                  </Link>
+                </div>
               </div>
 
               <div>
@@ -901,10 +956,11 @@ export function LoginScreen({
 
         <div className="text-center">
           <Link
-            href="/solicitar"
-            className="inline-block text-xs font-semibold text-[#f4d35e] hover:underline bg-[#142d21]/80 px-4 py-2 rounded-full border border-[#f4d35e]/30"
+            href="/manual"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#f4d35e] hover:underline bg-[#142d21]/80 px-4 py-2 rounded-full border border-[#f4d35e]/30"
           >
-            Solicite um CMINIO para seu condomínio →
+            <BookOpen className="w-3.5 h-3.5" />
+            Ler Manual Completo
           </Link>
         </div>
       </div>
