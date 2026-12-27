@@ -214,15 +214,16 @@ export function LoginScreen({
         imageUrl: "/login-bg.jpg",
         monthlyFee: 100,
         dueDay: platformConfig?.defaultDueDay ?? 10,
-        platformBillingCycle: "mensal",
-        platformMonthlyFee: platformConfig?.monthlyPlanPrice ?? 80,
-        platformAnnualFee: platformConfig?.annualPlanPrice ?? 800,
+        extraFeeDueDay: platformConfig?.defaultDueDay ?? 10,
+        billingCycle: "mensal",
+        appFeePerApt: 0,
+        sindicoSharePerApt: 0,
         trialEndsAt: new Date(
           Date.now() + 30 * 24 * 60 * 60 * 1000
         ).toISOString(),
         isActive: true,
         maintenanceMode: false,
-        noticeBoard: [],
+        noticeBoard: "",
         createdAt: new Date().toISOString().slice(0, 10),
       };
 
