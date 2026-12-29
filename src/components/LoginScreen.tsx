@@ -451,8 +451,8 @@ export function LoginScreen({
                 setError("");
               }}
               className={`py-2.5 cursor-pointer transition ${mode === "login"
-                  ? "text-[#f4d35e] border-b-2 border-[#f4d35e] bg-[#204634]/50"
-                  : "text-[#c2d4c8]"
+                ? "text-[#f4d35e] border-b-2 border-[#f4d35e] bg-[#204634]/50"
+                : "text-[#c2d4c8]"
                 }`}
             >
               Já tenho acesso
@@ -464,8 +464,8 @@ export function LoginScreen({
                 setError("");
               }}
               className={`py-2.5 flex items-center justify-center gap-1 cursor-pointer transition ${mode === "first_access"
-                  ? "text-[#f4d35e] border-b-2 border-[#f4d35e] bg-[#204634]/50"
-                  : "text-[#c2d4c8]"
+                ? "text-[#f4d35e] border-b-2 border-[#f4d35e] bg-[#204634]/50"
+                : "text-[#c2d4c8]"
                 }`}
             >
               <UserPlus className="w-3.5 h-3.5" />
@@ -770,7 +770,7 @@ export function LoginScreen({
                       {loadingApts
                         ? "Carregando apartamentos..."
                         : condoApts.length === 0
-                          ? "Nenhum apartamento cadastrado pelo Síndico"
+                          ? "Falta o sindico cadastrar os apartamentos"
                           : "Escolha o número do seu apartamento..."}
                     </option>
                     {condoApts.map((a) => {
