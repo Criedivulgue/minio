@@ -950,6 +950,16 @@ export function LoginScreen({
                     : "Ativar Minha Conta e Entrar"}
                 </button>
               )}
+
+              <div className="pt-1 text-center">
+                <Link
+                  href="/manual#moradores"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#c2d4c8] hover:text-[#f4d35e] underline"
+                >
+                  <BookOpen className="w-3.5 h-3.5" />
+                  Dúvidas? Ler Manual dos Moradores
+                </Link>
+              </div>
             </form>
           )}
         </div>
